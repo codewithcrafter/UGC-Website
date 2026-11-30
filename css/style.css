@@ -14941,18 +14941,21 @@ section.hero .container>div>div>div[style*="position: relative"]:focus-visible::
 .service-hero-section .service-hero-eyebrow-wrap,
 .services-hero-eyebrow-wrap,
 .contact-eyebrow-wrap,
-.about-mission-section .about-eyebrow-wrap {
+.about-mission-section .about-eyebrow-wrap,
+.about-values-section .about-eyebrow-wrap {
     justify-content: flex-start !important
 }
 
 .latest-section-header>.about-eyebrow-wrap,
-.about-mission-section .about-eyebrow-wrap {
+.about-mission-section .about-eyebrow-wrap,
+.about-values-section .about-eyebrow-wrap {
     justify-content: flex-start !important;
     text-align: left !important
 }
 
 .latest-section-header>.about-eyebrow-wrap>.about-eyebrow,
-.about-mission-section .about-eyebrow-wrap>.about-eyebrow {
+.about-mission-section .about-eyebrow-wrap>.about-eyebrow,
+.about-values-section .about-eyebrow-wrap>.about-eyebrow {
     margin: 0 auto 0 0 !important;
     text-align: left !important
 }
