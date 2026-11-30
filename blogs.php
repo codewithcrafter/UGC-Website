@@ -126,12 +126,7 @@ if (empty($structuredData)) {
             "url" => $canonicalUrl,
             "name" => $pageTitle,
             "description" => $metaDescription,
-            "isPartOf" => rtrim($canonicalBase, '/') . "/",
-            "publisher" => [
-                "@type" => "Organization",
-                "name" => "MY UGC VIDEO",
-                "url" => rtrim($canonicalBase, '/')
-            ]
+            "isPartOf" => rtrim($canonicalBase, '/') . "/"
         ]
     ]
 ];

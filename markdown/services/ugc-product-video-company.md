@@ -4,7 +4,6 @@ description: "Looking for a UGC Product Video Agency in India? We create authent
 canonical_url: "https://myugcvideo.in/services/ugc-product-video-company"
 page_type: "service"
 primary_keyword: "UGC product videos"
-last_updated: "2026-11-28"
 
 ---
 
@@ -29,7 +28,7 @@ Images are staged and everyone knows this, including your customers. By showing 
 
 This is what our UGC product videos are based on. A real person that looks and sounds like your customer. No shiny background and no script. We think this is the whole point of being a UGC Product Video Agency.
 
-Imagine a face serum being applied to the back of their hand or a blender lid locking into place. In just a few seconds it answers all your questions that your product page can't. This is why UGC video for e-commerce has become popular. [ADD: one genuine example from a previous project]
+Imagine a face serum being applied to the back of their hand or a blender lid locking into place. In just a few seconds it answers all your questions that your product page can't. This is why UGC video for e-commerce has become popular.
 
 ### Close Ups
 

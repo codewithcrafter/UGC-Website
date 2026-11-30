@@ -4,7 +4,6 @@ description: "UGC video company in Delhi NCR with local creators, a studio and H
 canonical_url: "https://myugcvideo.in/services/ugc-video-company-in-delhi-company"
 page_type: "service"
 primary_keyword: "UGC video company in Delhi"
-last_updated: "2026-11-13"
 ---
 
 # UGC Video Company in Delhi for Brands That Want to Grow Faster

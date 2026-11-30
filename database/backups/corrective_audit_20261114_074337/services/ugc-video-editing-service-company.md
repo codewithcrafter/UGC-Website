@@ -4,7 +4,6 @@ description: "Need a UGC video editing service for TikTok, Reels and Shorts? Get
 canonical_url: "https://myugcvideo.in/services/ugc-video-editing-service-company"
 page_type: "service"
 primary_keyword: "UGC video editing service"
-last_updated: "2026-11-13"
 ---
 
 # Professional UGC Video Editing Service for Brands.

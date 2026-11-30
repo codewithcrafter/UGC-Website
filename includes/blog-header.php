@@ -13,8 +13,9 @@ if (!defined('CMS_ROOT')) {
 $pageTitle = $pageTitle ?? 'Blogs & Editorial Insights | MY UGC VIDEO';
 $metaDescription = $metaDescription ?? 'Discover fresh perspectives on UGC, creator culture and the ideas shaping the future of brand storytelling.';
 $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
-$canonicalUrl = $canonicalUrl ?? ($canonicalBase . '/blogs');
+$canonicalUrl = isset($canonicalUrl) ? $canonicalUrl : ($canonicalBase . '/blogs');
 $robotsDirective = $robotsDirective ?? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+$googlebotNotranslate = $googlebotNotranslate ?? false;
 $ogImage = $ogImage ?? ($canonicalBase . '/images/blogs/blog-1.jpg');
 $ogType = $ogType ?? 'website';
 $structuredData = $structuredData ?? null;
@@ -26,12 +27,19 @@ $structuredData = $structuredData ?? null;
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle) ?></title>
   <meta name="description" content="<?= e($metaDescription) ?>">
+  <?php if (!empty($canonicalUrl)): ?>
   <link rel="canonical" href="<?= e($canonicalUrl) ?>">
+  <?php endif; ?>
   <meta name="robots" content="<?= e($robotsDirective) ?>">
+  <?php if (!empty($googlebotNotranslate)): ?>
+  <meta name="googlebot" content="notranslate">
+  <?php endif; ?>
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="<?= e($ogType) ?>">
+  <?php if (!empty($canonicalUrl)): ?>
   <meta property="og:url" content="<?= e($canonicalUrl) ?>">
+  <?php endif; ?>
   <meta property="og:title" content="<?= e($pageTitle) ?>">
   <meta property="og:description" content="<?= e($metaDescription) ?>">
   <meta property="og:image" content="<?= e($ogImage) ?>">

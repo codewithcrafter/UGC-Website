@@ -299,8 +299,7 @@ function getStarterSchemaTemplate(string $type, string $pageTitle, string $canon
                 '@id' => 'https://myugcvideo.in/#website',
                 'url' => 'https://myugcvideo.in/',
                 'name' => 'MY UGC VIDEO',
-                'description' => 'India\'s Leading Performance UGC Video Production Agency',
-                'publisher' => ['@id' => $baseOrgId]
+                'description' => 'India\'s Leading Performance UGC Video Production Agency'
             ];
         case 'Product':
             return [
@@ -324,7 +323,6 @@ function getStarterSchemaTemplate(string $type, string $pageTitle, string $canon
                 '@id' => $canonical . '#service',
                 'name' => $pageTitle,
                 'description' => 'Professional user-generated content video creation, curation, and performance marketing.',
-                'provider' => ['@id' => $baseOrgId],
                 'areaServed' => ['@type' => 'Country', 'name' => 'India']
             ];
         case 'LocalBusiness':
@@ -378,7 +376,6 @@ function getStarterSchemaTemplate(string $type, string $pageTitle, string $canon
                 'headline' => $pageTitle,
                 'description' => 'Comprehensive industry article and analysis on performance UGC video production.',
                 'url' => $canonical,
-                'publisher' => ['@id' => $baseOrgId],
                 'datePublished' => date('Y-m-d') . 'T00:00:00+05:30'
             ];
         case 'VideoObject':
@@ -415,8 +412,7 @@ function getStarterSchemaTemplate(string $type, string $pageTitle, string $canon
                 '@id' => $canonical . '#' . strtolower(preg_replace('/[^A-Za-z0-9]+/', '', $type ?: 'custom')),
                 'name' => $pageTitle . ' ' . $type,
                 'description' => 'Custom structured data schema for ' . $pageTitle,
-                'url' => $canonical,
-                'publisher' => ['@id' => $baseOrgId]
+                'url' => $canonical
             ];
     }
 }
@@ -689,6 +685,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
                 }
             }
 
+            if ($schemaType === 'Organization' && !empty($val['data']) && is_array($val['data'])) {
+                $submittedOrg = $val['data'];
+                $existingCentral = getCentralizedOrganizationSchema();
+                $pageSpecificUrl = trim((string)($_POST['page_organization_url'] ?? ($submittedOrg['url'] ?? '')));
+                if ($pageSpecificUrl === '') {
+                    $pageSpecificUrl = resolveOrganizationPageUrl($pageKey);
+                }
+
+                // Shared Global Organization properties (everything except page-specific url)
+                $newCentral = $submittedOrg;
+                $newCentral['@context'] = 'https://schema.org';
+                $newCentral['@type'] = 'Organization';
+                $newCentral['@id'] = $existingCentral['@id'];
+                // Keep homepage canonical URL on central master unless editing homepage itself
+                $newCentral['url'] = ($pageKey === 'homepage') ? $pageSpecificUrl : ($existingCentral['url'] ?? 'https://myugcvideo.in/');
+                saveCentralizedOrganizationSchema($newCentral);
+
+                // Merge for the currently edited page with its own page-specific url
+                $mergedForPage = mergeOrganizationWithCentral(['url' => $pageSpecificUrl], $pageKey);
+                $schemaData = json_encode($mergedForPage, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+                // Keep all other Organization rows in page_schemas aligned with central shared properties while preserving each row's page-specific url
+                $allOrgRows = $db->query("SELECT id, page_key, schema_data FROM page_schemas WHERE schema_type = 'Organization'")->fetchAll(PDO::FETCH_ASSOC);
+                $syncOrgStmt = $db->prepare("UPDATE page_schemas SET schema_data = :sd, updated_at = NOW() WHERE id = :id");
+                foreach ($allOrgRows as $orow) {
+                    if ((int)$orow['id'] === $id || $orow['page_key'] === $pageKey) {
+                        continue;
+                    }
+                    $oDec = json_decode($orow['schema_data'], true);
+                    $oUrl = (is_array($oDec) && !empty($oDec['url'])) ? $oDec['url'] : resolveOrganizationPageUrl($orow['page_key']);
+                    $oMerged = mergeOrganizationWithCentral(['url' => $oUrl], $orow['page_key']);
+                    $syncOrgStmt->execute([
+                        ':sd' => json_encode($oMerged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                        ':id' => $orow['id']
+                    ]);
+                }
+            }
+
             if ($id > 0) {
                 // Update specific record independently
                 $stmt = $db->prepare(
@@ -722,8 +756,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
                 $id = (int)$db->lastInsertId();
             }
 
-            // Synchronize static physical file if applicable
-            if (function_exists('syncPublishedSchemasToStaticFile')) {
+            // Synchronize static physical file(s)
+            if ($schemaType === 'Organization' && function_exists('syncAllManagedStaticSchemas')) {
+                syncAllManagedStaticSchemas();
+            } elseif (function_exists('syncPublishedSchemasToStaticFile')) {
                 syncPublishedSchemasToStaticFile($pageKey);
             }
 
@@ -733,7 +769,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
                 'schema_type' => $schemaType,
                 'page_key' => $pageKey,
                 'status' => $status,
-                'message' => "{$schemaType} schema saved successfully."
+                'message' => $schemaType === 'Organization'
+                    ? "Global Organization properties synchronized across all pages and page-specific URL saved for {$pageKey}."
+                    : "{$schemaType} schema saved successfully."
             ]);
             exit;
         } catch (Throwable $e) {
@@ -952,7 +990,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
                 if (isset($data['isPartOf']) && is_array($data['isPartOf'])) {
                     $targetId = $data['isPartOf']['@id'] ?? '';
                     if (str_contains($targetId, '#organization')) {
-                        $warnings[] = "Ontology Warning: In Schema.org, WebPage.isPartOf expects a CreativeWork (e.g. WebSite), not an Organization. Use 'publisher' instead.";
+                        $warnings[] = "Ontology Warning: In Schema.org, WebPage.isPartOf expects a CreativeWork (e.g. WebSite), not an Organization.";
                     }
                 }
             }
@@ -1013,7 +1051,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
                                 'type' => 'warning',
                                 'schema_type' => $actualType,
                                 'schema_id' => $c['id'],
-                                'message' => "WebPage.isPartOf references an Organization. In Schema.org, publisher should be used."
+                                'message' => "WebPage.isPartOf references an Organization; isPartOf should reference a CreativeWork/WebSite."
                             ];
                         }
                     } else {
@@ -1122,6 +1160,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
             }
 
             if ($schema) {
+                if (($schema['schema_type'] ?? '') === 'Organization' && function_exists('mergeOrganizationWithCentral')) {
+                    $decOrg = json_decode($schema['schema_data'] ?? '', true);
+                    $mergedOrg = mergeOrganizationWithCentral(is_array($decOrg) ? $decOrg : [], $schema['page_key']);
+                    $schema['schema_data'] = json_encode($mergedOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    echo json_encode([
+                        'success' => true,
+                        'is_new' => false,
+                        'is_central_organization' => true,
+                        'central_organization' => getCentralizedOrganizationSchema(),
+                        'page_organization_url' => $mergedOrg['url'] ?? resolveOrganizationPageUrl($schema['page_key']),
+                        'schema' => $schema
+                    ]);
+                    exit;
+                }
                 echo json_encode(['success' => true, 'is_new' => false, 'schema' => $schema]);
                 exit;
             }
@@ -2660,7 +2712,7 @@ require_once CMS_ROOT . '/admin/includes/header.php';
         Official Schema.org Validator Reference & Transparency
       </h3>
       <p class="sm-section-description" style="margin-bottom:1rem; max-width:none;">
-        All 24 website pages are verified with <strong>100% local structural and ontology compliance</strong>. In accordance with Schema.org standards, WebPage schemas link to Organization via <code>publisher</code> rather than an invalid <code>isPartOf</code> relationship, and Review schemas are never fabricated.
+        All 24 website pages are verified with <strong>100% local structural and ontology compliance</strong>. All schemas use the centralized Organization identity (<code>https://myugcvideo.in/#organization</code>), omit forbidden <code>provider</code>/<code>publisher</code> properties, and Review schemas are never fabricated.
       </p>
       <div style="background:rgba(0,0,0,0.25); border:1px solid var(--border-sage-subtle); border-radius:var(--radius-xs); padding:0.9rem 1.2rem; font-size:0.85rem; line-height:1.6; color:#9bb1a8;">
         ℹ️ <strong style="color:#fff;">External Validator Note:</strong> Programmatic batch requests to <code>https://validator.schema.org/</code> from local development environments are subject to <code>HTTP 405 Method Not Allowed</code> anti-bot rate-limiting. For live external third-party verification, test public production URLs directly in browser sessions at <a href="https://validator.schema.org/" target="_blank" style="color:var(--accent-mint); font-weight:600; text-decoration:underline;">validator.schema.org</a> or Google's Rich Results Test.
@@ -3327,6 +3379,82 @@ require_once CMS_ROOT . '/admin/includes/header.php';
         </div>
       </div>
 
+      <!-- Central Organization Structured Editor (shown only for Organization schemas) -->
+      <div id="orgStructuredEditor" style="display:none; border:1px solid rgba(54,217,176,0.3); border-radius:var(--radius-sm); padding:1rem; background:rgba(54,217,176,0.04); margin-bottom:0.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem; padding-bottom:0.6rem; border-bottom:1px solid rgba(255,255,255,0.08);">
+          <div>
+            <strong style="color:#36D9B0; font-size:0.9rem;">Global Organization Properties (Shared Across All Pages)</strong>
+            <div style="font-size:0.76rem; color:var(--text-muted);">Editing these fields from any page automatically updates Homepage, About, Services, Contact, Blogs, and all detail pages.</div>
+          </div>
+          <span class="sm-badge published" style="font-size:0.68rem;">GLOBAL SYNC</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Organization Name</label>
+            <input type="text" id="org_global_name" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Organization Image URL</label>
+            <input type="text" id="org_global_image" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Email</label>
+            <input type="text" id="org_global_email" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Telephone</label>
+            <input type="text" id="org_global_telephone" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+        </div>
+
+        <div style="margin-bottom:0.75rem;">
+          <label class="form-label" style="font-size:0.78rem;">Global Organization Description (Shared Everywhere)</label>
+          <textarea id="org_global_description" class="form-control" rows="2" oninput="syncOrgInputsToJson()"></textarea>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Street Address</label>
+            <input type="text" id="org_global_street" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Locality / Region / Postal / Country</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr 0.7fr 0.5fr; gap:0.35rem;">
+              <input type="text" id="org_global_locality" class="form-control" placeholder="City" oninput="syncOrgInputsToJson()">
+              <input type="text" id="org_global_region" class="form-control" placeholder="State" oninput="syncOrgInputsToJson()">
+              <input type="text" id="org_global_postal" class="form-control" placeholder="ZIP" oninput="syncOrgInputsToJson()">
+              <input type="text" id="org_global_country" class="form-control" placeholder="IN" oninput="syncOrgInputsToJson()">
+            </div>
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Contact Type &amp; Languages (comma-separated)</label>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.35rem;">
+              <input type="text" id="org_global_contact_type" class="form-control" placeholder="customer service" oninput="syncOrgInputsToJson()">
+              <input type="text" id="org_global_languages" class="form-control" placeholder="English, Hindi" oninput="syncOrgInputsToJson()">
+            </div>
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Area Served &amp; Social Profiles (sameAs, comma-separated)</label>
+            <div style="display:grid; grid-template-columns:0.6fr 1.4fr; gap:0.35rem;">
+              <input type="text" id="org_global_area_served" class="form-control" placeholder="India" oninput="syncOrgInputsToJson()">
+              <input type="text" id="org_global_same_as" class="form-control" placeholder="https://..." oninput="syncOrgInputsToJson()">
+            </div>
+          </div>
+        </div>
+
+        <div style="padding-top:0.75rem; border-top:1px solid rgba(255,255,255,0.08);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+            <strong style="color:#fff; font-size:0.86rem;">Page-Specific Organization Properties (This Page Only)</strong>
+            <span class="sm-badge" style="font-size:0.68rem; background:rgba(255,255,255,0.08); color:#fff;">PAGE OVERRIDE</span>
+          </div>
+          <div>
+            <label class="form-label" style="font-size:0.78rem;">Page-Specific Organization URL</label>
+            <input type="text" id="org_page_url" class="form-control" oninput="syncOrgInputsToJson()">
+          </div>
+        </div>
+      </div>
+
       <div>
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
           <label class="form-label" style="font-size:0.82rem; margin:0;">JSON-LD Schema Payload</label>
@@ -3336,7 +3464,7 @@ require_once CMS_ROOT . '/admin/includes/header.php';
             <button type="button" class="btn btn-sm btn-secondary" onclick="validateModalJsonNow()" style="font-size:0.75rem; padding:0.2rem 0.5rem;">Validate</button>
           </div>
         </div>
-        <textarea id="modal_schema_data" class="sm-textarea-code" spellcheck="false" placeholder="Enter valid JSON-LD schema..."></textarea>
+        <textarea id="modal_schema_data" class="sm-textarea-code" spellcheck="false" placeholder="Enter valid JSON-LD schema..." oninput="if(document.getElementById('modal_schema_type').value==='Organization'){populateOrgInputsFromJson(this.value);}"></textarea>
       </div>
 
       <div id="modal_validation_box" style="padding:0.75rem 1rem; border-radius:var(--radius-xs); background:rgba(0,0,0,0.3); border:1px solid var(--border-sage-subtle); font-size:0.82rem;">
@@ -3568,6 +3696,76 @@ function closeValDetailsModal() {
   document.getElementById('valDetailsModal').classList.remove('open');
 }
 
+let currentOrgBaseJson = null;
+
+function populateOrgInputsFromJson(jsonStr) {
+  const box = document.getElementById('orgStructuredEditor');
+  if (!box) return;
+  try {
+    const obj = JSON.parse(jsonStr);
+    currentOrgBaseJson = obj;
+    document.getElementById('org_global_name').value = obj.name || '';
+    document.getElementById('org_global_image').value = obj.image || '';
+    document.getElementById('org_global_email').value = obj.email || '';
+    document.getElementById('org_global_telephone').value = obj.telephone || '';
+    document.getElementById('org_global_description').value = obj.description || '';
+    const addr = obj.address || {};
+    document.getElementById('org_global_street').value = addr.streetAddress || '';
+    document.getElementById('org_global_locality').value = addr.addressLocality || '';
+    document.getElementById('org_global_region').value = addr.addressRegion || '';
+    document.getElementById('org_global_postal').value = addr.postalCode || '';
+    document.getElementById('org_global_country').value = (addr.addressCountry && typeof addr.addressCountry === 'object') ? (addr.addressCountry.name || '') : (addr.addressCountry || '');
+    const cp = Array.isArray(obj.contactPoint) ? (obj.contactPoint[0] || {}) : (obj.contactPoint || {});
+    document.getElementById('org_global_contact_type').value = cp.contactType || '';
+    document.getElementById('org_global_languages').value = Array.isArray(cp.availableLanguage) ? cp.availableLanguage.join(', ') : (cp.availableLanguage || '');
+    const area = Array.isArray(obj.areaServed) ? (obj.areaServed[0] || {}) : (obj.areaServed || {});
+    document.getElementById('org_global_area_served').value = typeof area === 'object' ? (area.name || '') : (area || '');
+    document.getElementById('org_global_same_as').value = Array.isArray(obj.sameAs) ? obj.sameAs.join(', ') : (obj.sameAs || '');
+    document.getElementById('org_page_url').value = obj.url || '';
+  } catch (e) {}
+}
+
+function syncOrgInputsToJson() {
+  if (document.getElementById('modal_schema_type').value !== 'Organization') return;
+  let obj = {};
+  try {
+    obj = JSON.parse(document.getElementById('modal_schema_data').value || '{}');
+  } catch (e) {
+    obj = currentOrgBaseJson ? Object.assign({}, currentOrgBaseJson) : {};
+  }
+  obj['@context'] = 'https://schema.org';
+  obj['@type'] = 'Organization';
+  obj['@id'] = 'https://myugcvideo.in/#organization';
+  obj.name = document.getElementById('org_global_name').value.trim();
+  obj.url = document.getElementById('org_page_url').value.trim();
+  obj.image = document.getElementById('org_global_image').value.trim();
+  obj.description = document.getElementById('org_global_description').value.trim();
+  obj.email = document.getElementById('org_global_email').value.trim();
+  obj.telephone = document.getElementById('org_global_telephone').value.trim();
+  obj.address = {
+    '@type': 'PostalAddress',
+    streetAddress: document.getElementById('org_global_street').value.trim(),
+    addressLocality: document.getElementById('org_global_locality').value.trim(),
+    addressRegion: document.getElementById('org_global_region').value.trim(),
+    postalCode: document.getElementById('org_global_postal').value.trim(),
+    addressCountry: { '@type': 'Country', name: document.getElementById('org_global_country').value.trim() || 'IN' }
+  };
+  const langs = document.getElementById('org_global_languages').value.split(',').map(s => s.trim()).filter(Boolean);
+  obj.contactPoint = {
+    '@type': 'ContactPoint',
+    telephone: obj.telephone,
+    email: obj.email,
+    contactType: document.getElementById('org_global_contact_type').value.trim() || 'customer service',
+    availableLanguage: langs.length ? langs : ['English', 'Hindi']
+  };
+  obj.areaServed = { '@type': 'Country', name: document.getElementById('org_global_area_served').value.trim() || 'India' };
+  const sameAs = document.getElementById('org_global_same_as').value.split(',').map(s => s.trim()).filter(Boolean);
+  if (sameAs.length) obj.sameAs = sameAs; else delete obj.sameAs;
+
+  document.getElementById('modal_schema_data').value = JSON.stringify(obj, null, 2);
+  validateModalJsonNow();
+}
+
 // 1. OPEN SCHEMA EDITOR (EDIT EXISTING SCHEMA)
 function openSchemaEditor(pageKey, schemaId, schemaType) {
   const fd = new FormData();
@@ -3591,6 +3789,14 @@ function openSchemaEditor(pageKey, schemaId, schemaType) {
         document.getElementById('modal_schema_data').value = s.schema_data || '';
         document.getElementById('modalSchemaTitle').innerText = (s.id ? 'Edit ' : 'Create ') + s.schema_type + ' Schema';
         document.getElementById('modalSchemaSubtitle').innerText = s.page_key + (s.id ? ' (ID #' + s.id + ')' : ' (New)');
+
+        const orgBox = document.getElementById('orgStructuredEditor');
+        if (s.schema_type === 'Organization' && orgBox) {
+          orgBox.style.display = 'block';
+          populateOrgInputsFromJson(s.schema_data || '{}');
+        } else if (orgBox) {
+          orgBox.style.display = 'none';
+        }
 
         validateModalJsonNow();
         document.getElementById('schemaEditorModal').classList.add('open');
@@ -3635,6 +3841,9 @@ function submitModalSave(btn) {
   fd.append('schema_name', schemaName);
   fd.append('status', status);
   fd.append('schema_data', schemaData);
+  if (schemaType === 'Organization' && document.getElementById('org_page_url')) {
+    fd.append('page_organization_url', document.getElementById('org_page_url').value.trim());
+  }
   fd.append('csrf_token', CSRF_TOKEN);
 
   fetch(ADMIN_API, { method: 'POST', body: fd })

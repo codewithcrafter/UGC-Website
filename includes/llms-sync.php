@@ -1437,7 +1437,7 @@ function generateSitemapXml(): string {
         $xml .= "    <loc>{$loc}</loc>\n";
         $xml .= "    <lastmod>{$lastmod}</lastmod>\n";
         $xml .= "    <changefreq>monthly</changefreq>\n";
-        $xml .= "    <priority>0.8</priority>\n";
+        $xml .= "    <priority>0.7</priority>\n";
         $xml .= "  </url>\n";
     }
 
@@ -2142,7 +2142,6 @@ function generateBlogsMd(): string {
     }
 
     $totalPublishedCount = ($featuredPost !== null ? 1 : 0) + ($gridTotal ?? count($gridPosts));
-    $now = date('Y-m-d');
 
     $lines = [];
 
@@ -2154,7 +2153,6 @@ function generateBlogsMd(): string {
     $lines[] = "Website: {$baseUrl}/";
     $lines[] = "Blogs: {$baseUrl}/blogs";
     $lines[] = "Total published articles: {$totalPublishedCount}";
-    $lines[] = "Last updated: {$now}";
     $lines[] = "";
     $lines[] = "---";
     $lines[] = "";

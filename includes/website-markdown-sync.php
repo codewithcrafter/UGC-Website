@@ -227,8 +227,7 @@ class WebsiteMarkdownSync {
             'description'     => $desc,
             'canonical_url'   => $canonical,
             'page_type'       => $pageDef['page_type'] ?? 'page',
-            'primary_keyword' => $pageDef['primary_kw'] ?? '',
-            'last_updated'    => date('Y-m-d')
+            'primary_keyword' => $pageDef['primary_kw'] ?? ''
         ];
     }
 

@@ -1145,16 +1145,6 @@ function generateBlogPostSchema(array $post, array $tags = []): array {
         $authorObj['jobTitle'] = trim($post['author_role']);
     }
 
-    $publisherObj = [
-        '@type' => 'Organization',
-        'name'  => 'MY UGC VIDEO',
-        'url'   => $baseUrl . '/',
-        'logo'  => [
-            '@type' => 'ImageObject',
-            'url'   => $baseUrl . '/images/logo.png'
-        ]
-    ];
-
     $datePub = !empty($post['published_at']) ? date('c', strtotime($post['published_at'])) : date('c');
     $dateMod = !empty($post['updated_at']) ? date('c', strtotime($post['updated_at'])) : $datePub;
 

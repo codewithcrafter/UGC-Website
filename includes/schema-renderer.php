@@ -134,10 +134,6 @@ function getDefaultSchemaTemplate(string $type): string {
             '@context' => 'https://schema.org',
             '@type' => 'Service',
             'name' => 'UGC Video Production Service',
-            'provider' => [
-                '@type' => 'Organization',
-                'name' => 'MY UGC VIDEO'
-            ],
             'serviceType' => 'UGC Video Marketing & Creation',
             'areaServed' => 'Global',
             'description' => 'End-to-end user-generated content video creation, actor sourcing, scripting, and post-production.'
@@ -151,10 +147,6 @@ function getDefaultSchemaTemplate(string $type): string {
                 '@type' => 'Organization',
                 'name' => 'MY UGC VIDEO Editorial Team'
             ],
-            'publisher' => [
-                '@type' => 'Organization',
-                'name' => 'MY UGC VIDEO'
-            ],
             'datePublished' => date('c')
         ],
         'BlogPosting' => [
@@ -167,11 +159,6 @@ function getDefaultSchemaTemplate(string $type): string {
                 '@type' => 'Person',
                 'name' => 'Editorial Team',
                 'jobTitle' => 'Content Creator'
-            ],
-            'publisher' => [
-                '@type' => 'Organization',
-                'name' => 'MY UGC VIDEO',
-                'url' => $baseUrl . '/'
             ],
             'datePublished' => date('c'),
             'dateModified' => date('c')
@@ -396,6 +383,24 @@ function validateSchemaJsonLd(string $jsonString): array {
         $errors[] = 'Missing "@type" declaration or "@graph" array.';
     }
 
+    // Reject forbidden properties ('provider', 'publisher') anywhere in the payload
+    $findForbidden = function (array $arr) use (&$findForbidden): array {
+        $found = [];
+        foreach ($arr as $k => $v) {
+            if ($k === 'provider' || $k === 'publisher') {
+                $found[] = $k;
+            }
+            if (is_array($v)) {
+                $found = array_merge($found, $findForbidden($v));
+            }
+        }
+        return array_values(array_unique($found));
+    };
+    $forbiddenFound = $findForbidden($decoded);
+    if (!empty($forbiddenFound)) {
+        $errors[] = 'Forbidden schema property detected (' . implode(', ', $forbiddenFound) . '). The "provider" and "publisher" properties are not permitted on any schema entity.';
+    }
+
     // Checks for specific schema types
     if (!empty($type)) {
         $supportedTypes = array_keys(getSupportedSchemaTypes());
@@ -406,7 +411,6 @@ function validateSchemaJsonLd(string $jsonString): array {
         if ($type === 'BlogPosting' || $type === 'Article') {
             if (empty($decoded['headline'])) $errors[] = 'Missing required property "headline" for BlogPosting/Article.';
             if (empty($decoded['author'])) $warnings[] = 'Recommended property "author" is missing.';
-            if (empty($decoded['publisher'])) $warnings[] = 'Recommended property "publisher" is missing.';
             if (empty($decoded['datePublished'])) $warnings[] = 'Recommended property "datePublished" is missing.';
         } elseif ($type === 'Organization' || $type === 'ProfessionalService') {
             if (empty($decoded['name'])) $errors[] = "Missing required property 'name' for {$type}.";
@@ -543,6 +547,91 @@ function resolveBlogPostingSchema(array $post, array $faqs = []): ?array {
 }
 
 /**
+ * Normalize custom uploaded blog JSON-LD:
+ * - Validates JSON syntax & basic Schema.org structure
+ * - Recursively strips forbidden 'provider' and 'publisher' at every depth
+ * - Merges/deduplicates Organization with central_organization_schema & blog canonical url
+ * - Ensures centralized Organization appears exactly once even if omitted in upload
+ * - Preserves all unrelated custom properties and entity types
+ */
+function normalizeUploadedBlogSchema(string $rawJson, array $post): ?array {
+    $trimmed = trim($rawJson);
+    if ($trimmed === '') {
+        return null;
+    }
+
+    $decoded = json_decode($trimmed, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+        return null;
+    }
+
+    // Must declare a valid Schema.org @type or @graph
+    $hasType = !empty($decoded['@type']);
+    $hasGraph = isset($decoded['@graph']) && is_array($decoded['@graph']);
+    if (!$hasType && !$hasGraph) {
+        return null;
+    }
+    if (!empty($decoded['@context']) && !str_contains((string)$decoded['@context'], 'schema.org')) {
+        return null;
+    }
+
+    // Recursively strip forbidden properties at all depths
+    $decoded = stripForbiddenSchemaPropertiesRecursive($decoded);
+
+    $cleanSlug = !empty($post['slug']) ? (string)$post['slug'] : (function_exists('slugify') ? slugify((string)($post['title'] ?? '')) : '');
+    $pageKey = 'blog-' . $cleanSlug;
+    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
+    $blogUrl = $canonicalBase . '/blog/' . urlencode($cleanSlug);
+
+    $rawItems = [];
+    if (isset($decoded['@graph']) && is_array($decoded['@graph'])) {
+        foreach ($decoded['@graph'] as $gItem) {
+            if (is_array($gItem)) {
+                $rawItems[] = $gItem;
+            }
+        }
+    } else {
+        $single = $decoded;
+        unset($single['@context']);
+        $rawItems[] = $single;
+    }
+
+    $cleanGraph = [];
+    $hasOrganization = false;
+
+    foreach ($rawItems as $item) {
+        $item = normalizeSchemaEntity($item, $pageKey);
+        unset($item['@context']);
+
+        $type = $item['@type'] ?? '';
+        $types = is_array($type) ? $type : [$type];
+
+        if (in_array('Organization', $types, true)) {
+            if ($hasOrganization) {
+                continue; // Deduplicate multiple Organization entities
+            }
+            $orgEntity = mergeOrganizationWithCentral(array_merge($item, ['url' => $blogUrl]), $pageKey);
+            unset($orgEntity['@context']);
+            $cleanGraph[] = $orgEntity;
+            $hasOrganization = true;
+        } else {
+            $cleanGraph[] = $item;
+        }
+    }
+
+    if (!$hasOrganization) {
+        $orgEntity = mergeOrganizationWithCentral(['url' => $blogUrl], $pageKey);
+        unset($orgEntity['@context']);
+        array_unshift($cleanGraph, $orgEntity);
+    }
+
+    return [
+        '@context' => 'https://schema.org',
+        '@graph'   => $cleanGraph
+    ];
+}
+
+/**
  * Centralized Full Graph Generator for blog.php
  * Strictly prevents duplicate schema objects (Organization, Breadcrumbs, BlogPosting, FAQPage)
  */
@@ -554,9 +643,9 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
 
     // Priority: If post itself has an uploaded custom schema (Option B in Blog Create/Edit)
     if (($post['schema_type'] ?? '') === 'upload' && !empty($post['custom_schema'])) {
-        $val = validateSchemaJsonLd($post['custom_schema']);
-        if ($val['valid'] && !empty($val['data'])) {
-            return $val['data'];
+        $normalizedUpload = normalizeUploadedBlogSchema((string)$post['custom_schema'], $post);
+        if ($normalizedUpload !== null) {
+            return $normalizedUpload;
         }
     }
 
@@ -599,14 +688,10 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
         }
     } catch (Throwable $e) {}
 
-    // 1. Organization Schema (Custom override from page_schemas or Canonical complete entity)
-    if (!empty($customSchemasByType['Organization'])) {
-        $graph[] = $customSchemasByType['Organization'];
-    } else {
-        $orgEntity = getCentralizedOrganizationSchema();
-        unset($orgEntity['@context']);
-        $graph[] = $orgEntity;
-    }
+    // 1. Organization Schema (Always merged with central Organization + blog's own canonical url)
+    $orgEntity = mergeOrganizationWithCentral($customSchemasByType['Organization'] ?? ['url' => $canonical], 'blog-' . $cleanSlug);
+    unset($orgEntity['@context']);
+    $graph[] = $orgEntity;
 
     // 2. Breadcrumbs Schema (Custom override from page_schemas or Canonical breadcrumbs)
     if (!empty($customSchemasByType['BreadcrumbList'])) {
@@ -756,6 +841,13 @@ function renderDynamicPageSchemas(string $pageKey): string {
 
         foreach ($itemsToRender as $item) {
             $item = normalizeSchemaEntity($item, $pageKey);
+
+            // Merge Organization entities with the centralized master Organization record
+            $rawType = $item['@type'] ?? '';
+            $rawTypes = is_array($rawType) ? $rawType : [$rawType];
+            if (in_array('Organization', $rawTypes, true)) {
+                $item = mergeOrganizationWithCentral($item, $pageKey);
+            }
 
             // Duplicate protection on @type and @id to ensure different schema types (e.g. AboutPage and WebPage) both render independently
             $type = $item['@type'] ?? '';
@@ -1043,35 +1135,178 @@ function getPageRecommendedSchemaTypes(string $pageKey): array {
 
 /**
  * Centralized Canonical Organization Entity
+ * Reads from schema_settings ('central_organization_schema'), falling back to homepage master.
  * Stable @id: https://myugcvideo.in/#organization
  */
 function getCentralizedOrganizationSchema(): array {
     $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
     $homeUrl = rtrim($canonicalBase, '/');
+    $masterId = $homeUrl . '/#organization';
+
+    $stored = getSchemaSetting('central_organization_schema', null);
+    if (is_string($stored) && $stored !== '') {
+        $decoded = json_decode($stored, true);
+        if (is_array($decoded) && !empty($decoded['name'])) {
+            $decoded = stripForbiddenSchemaPropertiesRecursive($decoded);
+            $decoded['@context'] = 'https://schema.org';
+            $decoded['@type'] = 'Organization';
+            $decoded['@id'] = $masterId;
+            return $decoded;
+        }
+    }
+
+    // Fallback: read Homepage Organization row from page_schemas
+    try {
+        $db = getDb();
+        $rawHome = $db->query("SELECT schema_data FROM page_schemas WHERE page_key = 'homepage' AND schema_type = 'Organization' LIMIT 1")->fetchColumn();
+        if (is_string($rawHome) && $rawHome !== '') {
+            $decHome = json_decode($rawHome, true);
+            if (is_array($decHome) && !empty($decHome['name'])) {
+                $decHome = stripForbiddenSchemaPropertiesRecursive($decHome);
+                $decHome['@context'] = 'https://schema.org';
+                $decHome['@type'] = 'Organization';
+                $decHome['@id'] = $masterId;
+                return $decHome;
+            }
+        }
+    } catch (Throwable $e) {
+        error_log("Schema Manager: Error reading fallback homepage Organization: " . $e->getMessage());
+    }
+
     return [
         "@context" => "https://schema.org",
         "@type" => "Organization",
-        "@id" => $homeUrl . "/#organization",
+        "@id" => $masterId,
         "name" => "MY UGC VIDEO",
-        "url" => $homeUrl,
+        "url" => $homeUrl . "/",
         "image" => $homeUrl . "/images/hero/hero-ugc-production.jpg",
-        "description" => "Premier performance-driven UGC video production studio and creator network connecting brands with authentic creator-led video content.",
+        "description" => "MY UGC VIDEO is a performance-driven UGC video production agency and creator network connecting brands with authentic creators for UGC video ads, product videos, testimonials, unboxing videos, AI UGC content and social media video production.",
         "email" => "hello@myugcvideo.in",
-        "contactPoint" => [
-            [
-                "@type" => "ContactPoint",
-                "contactType" => "customer service",
-                "email" => "hello@myugcvideo.in",
-                "availableLanguage" => ["English", "Hindi"]
+        "telephone" => "+91 98765 43210",
+        "address" => [
+            "@type" => "PostalAddress",
+            "streetAddress" => "Basement Floor, B-16, Block D, Ram Dutt Enclave, Uttam Nagar",
+            "addressLocality" => "New Delhi",
+            "addressRegion" => "Delhi",
+            "postalCode" => "110059",
+            "addressCountry" => [
+                "@type" => "Country",
+                "name" => "IN"
             ]
         ],
+        "contactPoint" => [
+            "@type" => "ContactPoint",
+            "telephone" => "+91 98765 43210",
+            "email" => "hello@myugcvideo.in",
+            "contactType" => "customer service",
+            "availableLanguage" => ["English", "Hindi"]
+        ],
         "areaServed" => [
-            [
-                "@type" => "Country",
-                "name" => "India"
-            ]
+            "@type" => "Country",
+            "name" => "India"
+        ],
+        "sameAs" => [
+            "https://www.instagram.com/myugcvideo/",
+            "https://www.linkedin.com/company/myugcvideo/"
         ]
     ];
+}
+
+/**
+ * Resolve the canonical URL for a given page_key.
+ */
+function resolveOrganizationPageUrl(string $pageKey): string {
+    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
+    $homeUrl = rtrim($canonicalBase, '/');
+    if ($pageKey === '' || $pageKey === 'homepage') {
+        return $homeUrl . '/';
+    }
+    $pages = getAllWebsiteManageablePages();
+    if (!empty($pages[$pageKey]['canonical_url'])) {
+        return cleanCanonicalSchemaUrl($pages[$pageKey]['canonical_url']);
+    }
+    if (!empty($pages[$pageKey]['canonical'])) {
+        return cleanCanonicalSchemaUrl($pages[$pageKey]['canonical']);
+    }
+    if (!empty($pages[$pageKey]['website_url'])) {
+        return cleanCanonicalSchemaUrl($pages[$pageKey]['website_url']);
+    }
+    if ($pageKey === 'about' || $pageKey === 'services' || $pageKey === 'contact') {
+        return $homeUrl . '/' . $pageKey;
+    }
+    if ($pageKey === 'blog-listing') {
+        return $homeUrl . '/blogs';
+    }
+    if (str_starts_with($pageKey, 'service-')) {
+        return $homeUrl . '/services/' . substr($pageKey, 8);
+    }
+    if (str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
+        return $homeUrl . '/blog/' . substr($pageKey, 5);
+    }
+    return $homeUrl . '/';
+}
+
+/**
+ * Merge central Organization properties with page-specific overrides (url).
+ * Common properties (including description) always come from the central Organization record.
+ */
+function mergeOrganizationWithCentral(array $pageOrg, string $pageKey = ''): array {
+    $central = getCentralizedOrganizationSchema();
+    $pageOrg = stripForbiddenSchemaPropertiesRecursive($pageOrg);
+
+    $merged = $central;
+    $pageUrl = '';
+    if (!empty($pageOrg['url']) && is_string($pageOrg['url'])) {
+        $pageUrl = cleanCanonicalSchemaUrl($pageOrg['url']);
+    }
+    if ($pageUrl === '') {
+        $pageUrl = resolveOrganizationPageUrl($pageKey);
+    }
+    if ($pageKey === 'homepage') {
+        $pageUrl = rtrim($pageUrl, '/') . '/';
+    }
+    $merged['url'] = $pageUrl;
+    $merged['@id'] = $central['@id'];
+    return $merged;
+}
+
+/**
+ * Save central Organization properties to schema_settings and sync all managed static HTML pages.
+ */
+function saveCentralizedOrganizationSchema(array $orgData): bool {
+    $orgData = stripForbiddenSchemaPropertiesRecursive($orgData);
+    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
+    $homeUrl = rtrim($canonicalBase, '/');
+
+    $orgData['@context'] = 'https://schema.org';
+    $orgData['@type'] = 'Organization';
+    $orgData['@id'] = $homeUrl . '/#organization';
+    if (empty($orgData['url'])) {
+        $orgData['url'] = $homeUrl . '/';
+    }
+
+    $json = json_encode($orgData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false) {
+        return false;
+    }
+    return setSchemaSetting('central_organization_schema', $json);
+}
+
+/**
+ * Synchronize published schemas to all managed static HTML files.
+ */
+function syncAllManagedStaticSchemas(): array {
+    $pages = getManagedStaticPages();
+    $synced = 0;
+    $failed = [];
+    foreach ($pages as $pk => $_meta) {
+        if (syncPublishedSchemasToStaticFile($pk)) {
+            $synced++;
+        } else {
+            $failed[] = $pk;
+        }
+    }
+    return ['synced' => $synced, 'failed' => $failed];
 }
 
 /**
@@ -1120,20 +1355,27 @@ function deduplicateAreaServed($areaServed) {
  * Preserves all manually edited Organization/custom properties.
  */
 /**
- * Recursively strip any 'publisher' property from a schema array.
+ * Recursively strip forbidden 'publisher' and 'provider' properties from any schema array.
  */
-function stripPublisherRecursive(array $data): array {
-    unset($data['publisher']);
+function stripForbiddenSchemaPropertiesRecursive(array $data): array {
+    unset($data['publisher'], $data['provider']);
     foreach ($data as $k => $v) {
         if (is_array($v)) {
-            $data[$k] = stripPublisherRecursive($v);
+            $data[$k] = stripForbiddenSchemaPropertiesRecursive($v);
         }
     }
     return $data;
 }
 
+/**
+ * Backward-compatible wrapper that strips both 'publisher' and 'provider' recursively.
+ */
+function stripPublisherRecursive(array $data): array {
+    return stripForbiddenSchemaPropertiesRecursive($data);
+}
+
 function normalizeSchemaEntity(array $item, string $pageKey = ''): array {
-    $item = stripPublisherRecursive($item);
+    $item = stripForbiddenSchemaPropertiesRecursive($item);
 
     if (!empty($item['@id']) && is_string($item['@id'])) {
         $item['@id'] = cleanCanonicalSchemaUrl($item['@id']);
@@ -1510,8 +1752,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "name" => "About MY UGC VIDEO",
                 "description" => "Discover MY UGC VIDEO — a premier platform bridging ambitious brands and authentic content creators to craft engaging, high-performing creator-led video content.",
                 "mainEntityOfPage" => $canonicalBase . "/about",
-                "isPartOf" => ["@id" => $homeUrl . "/#website"],
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "isPartOf" => ["@id" => $homeUrl . "/#website"]
             ];
         }
         return null;
@@ -1560,7 +1801,6 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "name" => $pageMeta['title'],
                 "url" => $pageUrl,
                 "description" => "End-to-end " . $pageMeta['title'] . " delivered with high-converting creator-led content.",
-                "provider" => ["@id" => $homeUrl . "/#organization"],
                 "areaServed" => [
                     "@type" => "Country",
                     "name" => "India"
@@ -1572,10 +1812,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
 
     // 1. Organization
     if ($schemaType === 'Organization') {
-        if ($pageKey === 'homepage') {
-            return getCentralizedOrganizationSchema();
-        }
-        return getReferencedOrganizationSchema();
+        return mergeOrganizationWithCentral(['url' => resolveOrganizationPageUrl($pageKey)], $pageKey);
     }
 
     // 2. BreadcrumbList
@@ -1636,7 +1873,6 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "url" => $homeUrl . "/",
                 "name" => "MY UGC VIDEO — Premier UGC Video Production Agency",
                 "description" => "High-performing user-generated content video ads, product demonstrations, and creator-led marketing campaigns.",
-                "publisher" => ["@id" => $homeUrl . "/#organization"],
                 "about" => ["@id" => $homeUrl . "/#organization"]
             ];
         }
@@ -1647,8 +1883,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "@id" => $canonicalBase . "/about#webpage",
                 "url" => $canonicalBase . "/about",
                 "name" => "About MY UGC VIDEO",
-                "description" => "Discover MY UGC VIDEO — a premier platform bridging ambitious brands and authentic content creators to craft engaging, high-performing creator-led video content.",
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "description" => "Discover MY UGC VIDEO — a premier platform bridging ambitious brands and authentic content creators to craft engaging, high-performing creator-led video content."
             ];
         }
         if ($pageKey === 'services') {
@@ -1658,8 +1893,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "@id" => $canonicalBase . "/services#webpage",
                 "url" => $canonicalBase . "/services",
                 "name" => "UGC Video Production Services Directory",
-                "description" => "Explore our comprehensive suite of user-generated content video production services, from performance video ads to unboxings and reviews.",
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "description" => "Explore our comprehensive suite of user-generated content video production services, from performance video ads to unboxings and reviews."
             ];
         }
         if ($pageKey === 'contact') {
@@ -1669,8 +1903,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "@id" => $canonicalBase . "/contact#webpage",
                 "url" => $canonicalBase . "/contact",
                 "name" => "Contact MY UGC VIDEO",
-                "description" => "Contact channels and project inquiry form for MY UGC VIDEO production agency.",
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "description" => "Contact channels and project inquiry form for MY UGC VIDEO production agency."
             ];
         }
         if ($pageKey === 'blog-listing') {
@@ -1680,8 +1913,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "@id" => $canonicalBase . "/blogs#webpage",
                 "url" => $canonicalBase . "/blogs",
                 "name" => "The Creator Journal — UGC Insights, Trends & Strategy",
-                "description" => "Explore in-depth articles on UGC video strategy, creator management, paid social performance, and e-commerce content marketing from MY UGC VIDEO.",
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "description" => "Explore in-depth articles on UGC video strategy, creator management, paid social performance, and e-commerce content marketing from MY UGC VIDEO."
             ];
         }
         if (str_starts_with($pageKey, 'service-')) {
@@ -1697,8 +1929,7 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
                 "@id" => $pageUrl . "#webpage",
                 "url" => $pageUrl,
                 "name" => $pageMeta['title'] . " — MY UGC VIDEO",
-                "description" => $desc,
-                "publisher" => ["@id" => $homeUrl . "/#organization"]
+                "description" => $desc
             ];
         }
     }

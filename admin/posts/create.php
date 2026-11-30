@@ -1974,8 +1974,7 @@ function updateLiveSchema() {
       "datePublished": new Date().toISOString(),
       "dateModified": new Date().toISOString(),
       "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
-      "author": { "@type": "Person", "name": author, "jobTitle": role },
-      "publisher": { "@id": "<?= SITE_URL ?>/#organization" }
+      "author": { "@type": "Person", "name": author, "jobTitle": role }
     }
   ];
 
@@ -2058,8 +2057,7 @@ function updateLiveSchema() {
       "datePublished": new Date().toISOString(),
       "dateModified": new Date().toISOString(),
       "mainEntityOfPage": { "@type": "WebPage", "@id": canonical },
-      "author": { "@type": "Person", "name": author, "jobTitle": role },
-      "publisher": { "@id": "<?= SITE_URL ?>/#organization" }
+      "author": { "@type": "Person", "name": author, "jobTitle": role }
     }, null, 2);
   }
 

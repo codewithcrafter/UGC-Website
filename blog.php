@@ -24,7 +24,7 @@ if (!$post) {
     $pageTitle = 'Article Not Found | MY UGC VIDEO';
     $metaDescription = 'The requested blog article could not be found.';
     $robotsDirective = 'noindex, nofollow';
-    $canonicalUrl = generateCleanCanonicalUrl('/blogs');
+    $canonicalUrl = '';
     include CMS_ROOT . '/includes/blog-header.php';
     ?>
     <main id="main-content" style="padding: clamp(8rem, 15vw, 12rem) 0; text-align: center;">
@@ -58,6 +58,7 @@ $canonicalUrl = generateCleanCanonicalUrl('/blog/' . $post['slug']);
 $robotsDirective = ($post['status'] === 'published')
     ? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     : 'noindex, nofollow';
+$googlebotNotranslate = ($post['status'] === 'published');
 
 $featuredImgUrl = !empty($post['featured_image'])
     ? (str_starts_with($post['featured_image'], 'http') ? $post['featured_image'] : SITE_URL . '/' . ltrim($post['featured_image'], '/'))
