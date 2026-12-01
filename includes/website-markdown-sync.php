@@ -232,9 +232,56 @@ class WebsiteMarkdownSync {
     }
 
     /**
-     * Convert an HTML page document into clean, professional Markdown
+     * Convert an HTML page document into clean, professional Markdown in the new curated structure
+     * (without YAML frontmatter).
      */
     public static function convertHtmlToMarkdown(string $html, array $meta = []): string {
+        $bodyMarkdown = self::extractBodyMarkdownFromHtml($html);
+        if ($bodyMarkdown === '') {
+            return '';
+        }
+
+        $title = trim((string)($meta['title'] ?? 'MY UGC VIDEO'));
+        $websiteUrl = trim((string)($meta['canonical_url'] ?? ''));
+        $pageTypeRaw = strtolower(trim((string)($meta['page_type'] ?? 'page')));
+        $pageTypeLabel = match ($pageTypeRaw) {
+            'about'     => 'About Page',
+            'services'  => 'Services Page',
+            'contact'   => 'Contact Page',
+            'service'   => 'Service Page',
+            'editorial' => 'Editorial Page',
+            default     => ucfirst($pageTypeRaw) . ' Page'
+        };
+        $summary = trim((string)($meta['description'] ?? ''));
+
+        $parts = [];
+        $parts[] = "# {$title}";
+
+        $metaBullets = [];
+        if ($websiteUrl !== '') {
+            $metaBullets[] = "* Original page: {$websiteUrl}";
+        }
+        $metaBullets[] = "* Page type: {$pageTypeLabel}";
+        $parts[] = implode("\n", $metaBullets);
+
+        if ($summary !== '') {
+            $parts[] = "## Summary\n\n{$summary}";
+        }
+
+        $parts[] = "## Content\n\n{$bodyMarkdown}";
+
+        if ($websiteUrl !== '') {
+            $parts[] = "## Canonical URL\n\n{$websiteUrl}";
+        }
+
+        return self::finalizeMarkdown(implode("\n\n", $parts));
+    }
+
+    /**
+     * Extract normalized semantic Markdown from an HTML document's <main> (or <body>),
+     * excluding navigation, scripts, styles, and decorative chrome.
+     */
+    private static function extractBodyMarkdownFromHtml(string $html): string {
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
         $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
@@ -280,7 +327,6 @@ class WebsiteMarkdownSync {
             }
         }
 
-        // Find main container
         $mainNodes = $xpath->query('//main');
         if ($mainNodes->length === 0) {
             $mainNodes = $xpath->query('//body');
@@ -288,26 +334,8 @@ class WebsiteMarkdownSync {
         $main = $mainNodes->item(0);
         if (!$main) return '';
 
-        $markdownParts = [];
-
-        // Build YAML Frontmatter
-        if (!empty($meta)) {
-            $frontmatterLines = ["---"];
-            foreach ($meta as $k => $v) {
-                if ($v === null || $v === '') continue;
-                $cleanV = str_replace('"', '\"', (string)$v);
-                $frontmatterLines[] = "{$k}: \"{$cleanV}\"";
-            }
-            $frontmatterLines[] = "---";
-            $markdownParts[] = implode("\n", $frontmatterLines);
-        }
-
-        // Recursive walker
         $bodyMarkdown = self::walkDomNode($main, $xpath);
-        $markdownParts[] = $bodyMarkdown;
-
-        $fullMarkdown = implode("\n\n", $markdownParts);
-        return self::finalizeMarkdown($fullMarkdown);
+        return trim(self::finalizeMarkdown($bodyMarkdown));
     }
 
     /**
@@ -518,7 +546,7 @@ class WebsiteMarkdownSync {
         return CMS_ROOT . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'markdown_sync_status.json';
     }
 
-    private static function getStoredSourceHash(string $pageKey): ?string {
+    private static function getStoredPageLog(string $pageKey): ?array {
         $logFile = self::getStatusFilePath();
         if (!file_exists($logFile) || !is_readable($logFile)) {
             return null;
@@ -531,14 +559,175 @@ class WebsiteMarkdownSync {
         if (!is_array($data)) {
             return null;
         }
-        $h = $data['pages'][$pageKey]['source_hash'] ?? null;
+        $entry = $data['pages'][$pageKey] ?? null;
+        return is_array($entry) ? $entry : null;
+    }
+
+    private static function getStoredSourceHash(string $pageKey): ?string {
+        $entry = self::getStoredPageLog($pageKey);
+        $h = $entry['source_hash'] ?? null;
         return (is_string($h) && $h !== '') ? $h : null;
     }
 
     /**
+     * Returns true when the Markdown document follows the new curated structure
+     * (starts with an H1 heading rather than YAML frontmatter).
+     */
+    private static function isCuratedMarkdownFormat(string $md): bool {
+        $trimmed = ltrim($md);
+        if ($trimmed === '' || str_starts_with($trimmed, "---\n") || str_starts_with($trimmed, "---\r\n")) {
+            return false;
+        }
+        return (bool) preg_match('/^#\s+.+/m', $trimmed);
+    }
+
+    /**
+     * Extract lowercase H2 headings from an HTML document's <main> (or <body>).
+     */
+    private static function extractHtmlH2Headings(string $html): array {
+        $dom = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8" ?>' . $html, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+
+        $xpath = new DOMXPath($dom);
+        $nodes = $xpath->query('//main//h2');
+        if ($nodes->length === 0) {
+            $nodes = $xpath->query('//body//h2');
+        }
+        $headings = [];
+        foreach ($nodes as $node) {
+            $t = strtolower(trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($node->textContent), ENT_QUOTES, 'UTF-8'))));
+            if ($t !== '') {
+                $headings[$t] = true;
+            }
+        }
+        return array_keys($headings);
+    }
+
+    /**
+     * Split a Markdown document into preamble (before first H2) and ordered H2 sections.
+     *
+     * @return array{preamble: string, sections: array<int, array{heading: string, title: string, body: string}>}
+     */
+    private static function parseTopLevelSections(string $md): array {
+        $normalized = str_replace(["\r\n", "\r"], "\n", $md);
+        $lines = explode("\n", $normalized);
+        $preambleLines = [];
+        $sections = [];
+        $current = null;
+
+        foreach ($lines as $line) {
+            if (preg_match('/^##\s+(.+?)\s*$/', $line, $m)) {
+                if ($current !== null) {
+                    $current['body'] = trim(implode("\n", $current['lines']));
+                    unset($current['lines']);
+                    $sections[] = $current;
+                }
+                $current = [
+                    'heading' => $line,
+                    'title'   => trim($m[1]),
+                    'lines'   => []
+                ];
+            } else {
+                if ($current === null) {
+                    $preambleLines[] = $line;
+                } else {
+                    $current['lines'][] = $line;
+                }
+            }
+        }
+
+        if ($current !== null) {
+            $current['body'] = trim(implode("\n", $current['lines']));
+            unset($current['lines']);
+            $sections[] = $current;
+        }
+
+        return [
+            'preamble' => trim(implode("\n", $preambleLines)),
+            'sections' => $sections
+        ];
+    }
+
+    /**
+     * Merge updated automation-managed HTML body content into an existing curated Markdown file,
+     * preserving its header, ## Summary, footer metadata sections, and any manually authored sections.
+     */
+    private static function mergeContentIntoCuratedMarkdown(
+        string $existingMd,
+        string $bodyMarkdown,
+        array $meta,
+        array $pageDef,
+        array $htmlHeadings = [],
+        array $prevManagedHeadings = []
+    ): string {
+        $parsed = self::parseTopLevelSections($existingMd);
+        $preamble = $parsed['preamble'];
+        $sections = $parsed['sections'];
+
+        if ($preamble === '') {
+            $title = trim((string)($meta['title'] ?? $pageDef['title'] ?? 'MY UGC VIDEO'));
+            $websiteUrl = trim((string)($meta['canonical_url'] ?? $pageDef['website_url'] ?? ''));
+            $preamble = "# {$title}\n\n" . ($websiteUrl !== '' ? "* Original page: {$websiteUrl}\n" : '') . "* Page type: Page";
+        }
+
+        $alwaysPreserved = [
+            'summary',
+            'contact',
+            'contact information',
+            'internal links',
+            'canonical url'
+        ];
+        $managedLookup = array_flip(array_map('strtolower', array_merge($htmlHeadings, $prevManagedHeadings)));
+
+        $beforeContent = [];
+        $afterContent = [];
+        $seenContent = false;
+
+        foreach ($sections as $sec) {
+            $keyLower = strtolower($sec['title']);
+            if ($keyLower === 'content') {
+                $seenContent = true;
+                continue;
+            }
+            if (!$seenContent) {
+                $beforeContent[] = $sec;
+                continue;
+            }
+            // After ## Content: drop sections that were part of HTML body (they are replaced inside $bodyMarkdown),
+            // but preserve footer sections and any manually authored custom sections.
+            if (in_array($keyLower, $alwaysPreserved, true) || !isset($managedLookup[$keyLower])) {
+                $afterContent[] = $sec;
+            }
+        }
+
+        $chunks = [$preamble];
+        $hasSummary = false;
+        foreach ($beforeContent as $sec) {
+            if (strtolower($sec['title']) === 'summary') {
+                $hasSummary = true;
+            }
+            $chunks[] = $sec['heading'] . ($sec['body'] !== '' ? "\n\n" . $sec['body'] : '');
+        }
+        if (!$hasSummary && !empty($meta['description'])) {
+            $chunks[] = "## Summary\n\n" . trim((string)$meta['description']);
+        }
+
+        $chunks[] = "## Content\n\n" . trim($bodyMarkdown);
+
+        foreach ($afterContent as $sec) {
+            $chunks[] = $sec['heading'] . ($sec['body'] !== '' ? "\n\n" . $sec['body'] : '');
+        }
+
+        return self::finalizeMarkdown(implode("\n\n", $chunks));
+    }
+
+    /**
      * SHA-256 source-content freshness check: syncs an existing HTML-backed page's .md file
-     * only if both the HTML source and existing .md file exist and the HTML SHA-256 differs
-     * from the last successfully synchronized source_hash. Never creates new .md files.
+     * only if both the HTML source and existing .md file exist and the semantic HTML <main> content
+     * actually changed since the last synchronized baseline. Never overwrites manual Markdown edits
+     * or curated files when HTML content is unchanged, and never creates new .md files on passive visits.
      */
     public static function syncHtmlPageIfStale(string $pageKey): bool {
         if ($pageKey === 'homepage' || $pageKey === 'blogs') {
@@ -565,7 +754,8 @@ class WebsiteMarkdownSync {
         if ($currentSourceHash === false || $currentSourceHash === '') {
             return false;
         }
-        if (self::getStoredSourceHash($pageKey) === $currentSourceHash) {
+        $storedLog = self::getStoredPageLog($pageKey);
+        if (($storedLog['source_hash'] ?? null) === $currentSourceHash && !empty($storedLog['content_hash'])) {
             return false;
         }
 
@@ -576,11 +766,60 @@ class WebsiteMarkdownSync {
         }
 
         try {
-            // Re-check inside lock so concurrent requests do not duplicate work
             $latestSourceHash = @hash_file('sha256', $sourcePath);
-            if ($latestSourceHash === false || self::getStoredSourceHash($pageKey) === $latestSourceHash) {
+            $latestLog = self::getStoredPageLog($pageKey);
+            if ($latestSourceHash === false || (($latestLog['source_hash'] ?? null) === $latestSourceHash && !empty($latestLog['content_hash']))) {
                 return false;
             }
+
+            $existingMd = @file_get_contents($targetPath);
+            $htmlContent = @file_get_contents($sourcePath);
+            if ($existingMd === false || $htmlContent === false) {
+                return false;
+            }
+
+            $bodyMarkdown = self::extractBodyMarkdownFromHtml($htmlContent);
+            $currentContentHash = hash('sha256', $bodyMarkdown);
+            $storedContentHash = $latestLog['content_hash'] ?? null;
+
+            // If this curated file does not yet have a semantic content_hash baseline,
+            // record baseline safely without overwriting the curated Markdown file.
+            if ($storedContentHash === null && self::isCuratedMarkdownFormat($existingMd)) {
+                self::updatePageSyncLog($pageKey, [
+                    'status'           => 'synced',
+                    'action'           => 'baseline_preserved',
+                    'format'           => 'curated_v2',
+                    'source_file'      => $page['source_file'],
+                    'markdown_file'    => $page['markdown_file'],
+                    'canonical_url'    => $page['canonical_url'],
+                    'source_hash'      => $latestSourceHash,
+                    'content_hash'     => $currentContentHash,
+                    'hash'             => hash('sha256', $existingMd),
+                    'managed_headings' => self::extractHtmlH2Headings($htmlContent),
+                    'bytes'            => strlen($existingMd),
+                    'synced_at'        => date('c')
+                ]);
+                return false;
+            }
+
+            // Formatting-only or <head>-only HTML change: semantic <main> content did not change.
+            if ($storedContentHash !== null && $storedContentHash === $currentContentHash) {
+                self::updatePageSyncLog($pageKey, [
+                    'status'        => 'synced',
+                    'action'        => 'skipped_unchanged',
+                    'format'        => self::isCuratedMarkdownFormat($existingMd) ? 'curated_v2' : 'legacy',
+                    'source_file'   => $page['source_file'],
+                    'markdown_file' => $page['markdown_file'],
+                    'canonical_url' => $page['canonical_url'],
+                    'source_hash'   => $latestSourceHash,
+                    'content_hash'  => $currentContentHash,
+                    'hash'          => hash('sha256', $existingMd),
+                    'bytes'         => strlen($existingMd),
+                    'synced_at'     => date('c')
+                ]);
+                return false;
+            }
+
             $res = self::syncHtmlPage($pageKey, false);
             return !empty($res['success']) && !empty($res['changed']);
         } finally {
@@ -593,6 +832,7 @@ class WebsiteMarkdownSync {
 
     /**
      * Synchronize a single HTML page to its Markdown counterpart atomically
+     * using the new curated Markdown format and preserving manual sections.
      */
     public static function syncHtmlPage(string $pageKey, bool $force = false): array {
         $inventory = self::getPageInventory();
@@ -619,29 +859,83 @@ class WebsiteMarkdownSync {
             return ['success' => false, 'error' => "Source HTML file is empty or unreadable: {$page['source_file']}"];
         }
         $sourceHash = hash('sha256', $htmlContent);
-
         $meta = self::extractMetadata($htmlContent, $page);
-        $newMarkdown = self::convertHtmlToMarkdown($htmlContent, $meta);
+        $bodyMarkdown = self::extractBodyMarkdownFromHtml($htmlContent);
+        $contentHash = hash('sha256', $bodyMarkdown);
+        $htmlHeadings = self::extractHtmlH2Headings($htmlContent);
+
+        $storedLog = self::getStoredPageLog($pageKey);
+        $storedContentHash = $storedLog['content_hash'] ?? null;
+        $prevManagedHeadings = is_array($storedLog['managed_headings'] ?? null) ? $storedLog['managed_headings'] : [];
+
+        $existingMd = file_exists($targetPath) ? @file_get_contents($targetPath) : false;
+        $hasCuratedExisting = ($existingMd !== false && trim($existingMd) !== '' && self::isCuratedMarkdownFormat($existingMd));
+
+        if ($hasCuratedExisting) {
+            // Preserve curated file on baseline initialization or when HTML semantic content has not changed
+            if ($storedContentHash === null || $storedContentHash === $contentHash) {
+                $existingHash = hash('sha256', $existingMd);
+                $action = ($storedContentHash === null) ? 'baseline_preserved' : 'skipped_unchanged';
+                self::updatePageSyncLog($pageKey, [
+                    'status'           => 'synced',
+                    'action'           => $action,
+                    'format'           => 'curated_v2',
+                    'source_file'      => $page['source_file'],
+                    'markdown_file'    => $page['markdown_file'],
+                    'canonical_url'    => $page['canonical_url'],
+                    'source_hash'      => $sourceHash,
+                    'content_hash'     => $contentHash,
+                    'hash'             => $existingHash,
+                    'managed_headings' => $htmlHeadings,
+                    'bytes'            => strlen($existingMd),
+                    'synced_at'        => date('c')
+                ]);
+                return [
+                    'success' => true,
+                    'changed' => false,
+                    'action'  => $action,
+                    'page'    => $pageKey,
+                    'path'    => $targetPath,
+                    'bytes'   => strlen($existingMd)
+                ];
+            }
+
+            // HTML <main> content genuinely changed: merge only ## Content while preserving header, summary & manual sections
+            $newMarkdown = self::mergeContentIntoCuratedMarkdown(
+                $existingMd,
+                $bodyMarkdown,
+                $meta,
+                $page,
+                $htmlHeadings,
+                $prevManagedHeadings
+            );
+        } else {
+            // Missing or legacy-format file: generate using the new curated structure (without YAML frontmatter)
+            $newMarkdown = self::convertHtmlToMarkdown($htmlContent, $meta);
+        }
 
         if (trim($newMarkdown) === '' || strlen($newMarkdown) < 100) {
             return ['success' => false, 'error' => "Generated markdown for {$pageKey} is invalid or incomplete."];
         }
 
         $newHash = hash('sha256', $newMarkdown);
-        $existingHash = file_exists($targetPath) ? hash('sha256', file_get_contents($targetPath)) : null;
+        $existingHash = ($existingMd !== false) ? hash('sha256', $existingMd) : null;
 
-        // Skip rewrite if unchanged and not forced
-        if (!$force && $existingHash === $newHash) {
+        // Skip rewrite if identical on disk
+        if ($existingHash === $newHash) {
             self::updatePageSyncLog($pageKey, [
-                'status'        => 'synced',
-                'action'        => 'skipped_unchanged',
-                'source_file'   => $page['source_file'],
-                'markdown_file' => $page['markdown_file'],
-                'canonical_url' => $page['canonical_url'],
-                'source_hash'   => $sourceHash,
-                'hash'          => $newHash,
-                'bytes'         => strlen($newMarkdown),
-                'synced_at'     => date('c')
+                'status'           => 'synced',
+                'action'           => 'skipped_unchanged',
+                'format'           => 'curated_v2',
+                'source_file'      => $page['source_file'],
+                'markdown_file'    => $page['markdown_file'],
+                'canonical_url'    => $page['canonical_url'],
+                'source_hash'      => $sourceHash,
+                'content_hash'     => $contentHash,
+                'hash'             => $newHash,
+                'managed_headings' => $htmlHeadings,
+                'bytes'            => strlen($newMarkdown),
+                'synced_at'        => date('c')
             ]);
             return [
                 'success' => true,
@@ -668,15 +962,18 @@ class WebsiteMarkdownSync {
         }
 
         self::updatePageSyncLog($pageKey, [
-            'status'        => 'synced',
-            'action'        => 'written',
-            'source_file'   => $page['source_file'],
-            'markdown_file' => $page['markdown_file'],
-            'canonical_url' => $page['canonical_url'],
-            'source_hash'   => $sourceHash,
-            'hash'          => $newHash,
-            'bytes'         => strlen($newMarkdown),
-            'synced_at'     => date('c')
+            'status'           => 'synced',
+            'action'           => 'written',
+            'format'           => 'curated_v2',
+            'source_file'      => $page['source_file'],
+            'markdown_file'    => $page['markdown_file'],
+            'canonical_url'    => $page['canonical_url'],
+            'source_hash'      => $sourceHash,
+            'content_hash'     => $contentHash,
+            'hash'             => $newHash,
+            'managed_headings' => $htmlHeadings,
+            'bytes'            => strlen($newMarkdown),
+            'synced_at'        => date('c')
         ]);
 
         return [
@@ -709,7 +1006,7 @@ class WebsiteMarkdownSync {
         $existingHash1 = file_exists($target1) ? hash('sha256', file_get_contents($target1)) : null;
         $existingHash2 = file_exists($target2) ? hash('sha256', file_get_contents($target2)) : null;
 
-        if (!$force && $existingHash1 === $hash && $existingHash2 === $hash) {
+        if ($existingHash1 === $hash && $existingHash2 === $hash) {
             self::updatePageSyncLog('blogs', [
                 'status'        => 'synced',
                 'action'        => 'skipped_unchanged',

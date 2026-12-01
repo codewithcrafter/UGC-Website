@@ -1,21 +1,21 @@
 {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    "headline": "Building a Consistent Brand Identity Through Content",
+    "headline": "How Product Photography Shapes Online Shopping Today",
     "description": "Learn how premium brands maintain aesthetic coherence and brand DNA while embracing diverse creator voices across TikTok, Instagram, and paid media.",
     "mainEntityOfPage": {
         "@type": "WebPage",
-        "@id": "https://myugcvideo.in/blog/product-photography-shapes-online"
+        "@id": "https://myugcvideo.in/blog/brand-identity-through-content"
     },
-    "url": "https://myugcvideo.in/blog/product-photography-shapes-online",
+    "url": "https://myugcvideo.in/blog/brand-identity-through-content",
     "author": {
         "@type": "Person",
         "name": "The MY UGC VIDEO Editorial Team",
         "jobTitle": "UGC Creative Studio"
     },
     "datePublished": "2026-10-28T12:00:00+01:00",
-    "dateModified": "2026-11-27T11:02:09+01:00",
-    "image": "https://myugcvideo.in/uploads/blogs/blog_20261113_064646_52d3326bf83e.webp",
+    "dateModified": "2026-11-17T13:38:32+01:00",
+    "image": "https://myugcvideo.in/uploads/blogs/blog_20261113_064646_52d3326bf83e.png",
     "articleSection": "E-commerce",
     "keywords": "Branding, creator marketing, UGC video"
 }

@@ -6,10 +6,19 @@
             "source_file": "about.html",
             "markdown_file": "markdown/pages/about.md",
             "canonical_url": "https://myugcvideo.in/about.md",
-            "hash": "6cac212f341b1337c82dc3dd9297ed99dbd1c852d9acc33dc19e3f4ef335c264",
-            "bytes": 4549,
-            "synced_at": "2026-11-30T08:09:35+01:00",
-            "source_hash": "4c40078eaa8daf38bc717b31d49afd0cf1a4ef98ab36f2e0d12ade619f2ae014"
+            "hash": "a0000f1d8236629c2fd3805aad4b60c081ed7d0f3edac73602912afca012b52a",
+            "bytes": 4677,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "fe6ace68e45c35691fcda34c77026d903e21cb0cc6219b74552cb130cd094ff5",
+            "format": "curated_v2",
+            "content_hash": "2e7a2817dcc268ba20d51e69d98a331008a169fbaa85e0f46b56ef32740636c3",
+            "managed_headings": [
+                "why we started this",
+                "where we'd like this to go",
+                "how a project runs",
+                "what we care about",
+                "let's talk about your videos"
+            ]
         },
         "services": {
             "status": "synced",
@@ -17,10 +26,25 @@
             "source_file": "services.html",
             "markdown_file": "markdown/pages/services.md",
             "canonical_url": "https://myugcvideo.in/services.md",
-            "hash": "5c22677c9c92021f6c566983bb283c220c64c04e23172f01e8d47b2063dfcb6b",
-            "bytes": 10215,
-            "synced_at": "2026-11-30T08:09:35+01:00",
-            "source_hash": "be982b8f7ed9116edb47fcec9dcf3f25291d42fbf948bf5e902999d2b6e66476"
+            "hash": "3059df1b13b3e254e174385a1d3607e0996ca0d7c3a09b955cf06a12a8d06922",
+            "bytes": 9604,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "e44b6b73a815b0c2836bfdda2dab64ccb7daa7ccbf6ca940f260e279d5c457ff",
+            "format": "curated_v2",
+            "content_hash": "e3f7baec0bc8f3c2567a90fa496edc741aaf98461454461825e28ac2c10713e5",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "our ugc video services: what we make",
+                "what each video has to do",
+                "six styles we make most",
+                "the right video for where your buyer is",
+                "files ready for every platform",
+                "brands we make videos for",
+                "from brief to final video",
+                "why brands pick us",
+                "common questions",
+                "got a product? let's turn it into a video."
+            ]
         },
         "contact": {
             "status": "synced",
@@ -28,10 +52,17 @@
             "source_file": "contact.html",
             "markdown_file": "markdown/pages/contact.md",
             "canonical_url": "https://myugcvideo.in/contact.md",
-            "hash": "92759082c00f48bd5a6f5e981395001b1242e86b2c64a3f56a620659b17476d0",
-            "bytes": 2466,
-            "synced_at": "2026-11-30T08:09:35+01:00",
-            "source_hash": "3f7d04c89bbb1099c80db23d4386b388bc05ec17630c8cafb36d5ee56c9574b7"
+            "hash": "0085f6006526556160dcf81bad337c2f8cf6672c8b903991d80b9b6d806545d4",
+            "bytes": 1230,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "ea90f7501f2d0bd608448c300bb76782d8775d599ceb5c3540e497dab07f431c",
+            "format": "curated_v2",
+            "content_hash": "ac915d8a9fd68c63d306dc37dc6cae8d0beaddfff0f91eda295b450f98e7bad4",
+            "managed_headings": [
+                "direct creative channels",
+                "visit our office",
+                "ready to start your project?"
+            ]
         },
         "blogs": {
             "status": "synced",
@@ -39,9 +70,9 @@
             "source_file": "blogs.php",
             "markdown_file": "markdown/pages/blogs.md",
             "canonical_url": "https://myugcvideo.in/blogs.md",
-            "hash": "05e9ffa9fc82fa0fee0a869c124b806e79a70f57766c232854451e2c94607e37",
-            "bytes": 7043,
-            "synced_at": "2026-11-30T08:08:43+01:00",
+            "hash": "a8b8178b5a47bc836c70e6097e02e356878f95a2256c7d377e5a2dfa164c1236",
+            "bytes": 7044,
+            "synced_at": "2026-12-01T07:33:44+01:00",
             "source_hash": "5583da1709dc806a735aa5fde52aada594c851a54cb54a144cde2336e6bc4e55"
         },
         "services/ai-ugc-video-creation-company": {
@@ -50,10 +81,26 @@
             "source_file": "services/ai-ugc-video-creation-company.html",
             "markdown_file": "markdown/services/ai-ugc-video-creation-company.md",
             "canonical_url": "https://myugcvideo.in/services/ai-ugc-video-creation-company.md",
-            "hash": "6d6a33a98e62989faa2bd81e34c9a6726324d9d06b5fdf41f304c4f64a7c669f",
-            "bytes": 8790,
-            "synced_at": "2026-11-30T09:41:48+01:00",
-            "source_hash": "0830027a23eac0c9fefc8662976bf3c878de93238cb9c6058b41b1fbab2d7602"
+            "hash": "8b1926da9795fda690606184665bcd19edc2b7ea1ab220a54b4a5969b81d3024",
+            "bytes": 8829,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "41d720de743894be0bf3c619981e97fdbd48272c9c609dce89b79957979b0580",
+            "format": "curated_v2",
+            "content_hash": "3e93e9a800cb522a8008330985c58660ae175cac26b6725853eb8b82ebddbc06",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why brands use ai ugc video creation",
+                "four things we do",
+                "why it's worth it",
+                "what you\u2019ll receive",
+                "three formats that work",
+                "where you can use it",
+                "how we make your videos",
+                "why brands work with us",
+                "pairs well with",
+                "common questions",
+                "ready to make ai ugc videos for your brand?"
+            ]
         },
         "services/ugc-product-review-videos-company": {
             "status": "synced",
@@ -61,10 +108,26 @@
             "source_file": "services/ugc-product-review-videos-company.html",
             "markdown_file": "markdown/services/ugc-product-review-videos-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-product-review-videos-company.md",
-            "hash": "0b1f3ea1903d2aec5993d56c2a3ada0aeca182251d74e623ee84e905611cde35",
-            "bytes": 9103,
-            "synced_at": "2026-11-30T09:41:48+01:00",
-            "source_hash": "477494ed3bfab59ac92845d8a49f8b029a683d40ca983ffc3cf1758268feb57c"
+            "hash": "85d55be5ceb59d36824bc6c71c164ceb32d922de8293ca613b3d477dd2a99331",
+            "bytes": 9272,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "0cfab5ee2046b60ae778e3f87c578d6feb1d0941e028ef8c60db14fa317d09fe",
+            "format": "curated_v2",
+            "content_hash": "3df5099d02a5899d66374a3f9a914c05d385a4954dee9cf25db940f74c9c36f5",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why buyers go looking for reviews from real people",
+                "what goes into each review",
+                "why it's worth it",
+                "what you'll receive",
+                "three formats that work",
+                "where you can use them",
+                "how we make your videos",
+                "why brands work with us",
+                "pairs well with",
+                "common questions",
+                "ready to make ugc product review videos for your brand?"
+            ]
         },
         "services/ugc-product-video-company": {
             "status": "synced",
@@ -72,10 +135,26 @@
             "source_file": "services/ugc-product-video-company.html",
             "markdown_file": "markdown/services/ugc-product-video-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-product-video-company.md",
-            "hash": "db296b8e55f47d35a33586796a17488f5e21143e5ff54ec8375f2ca5ea7c7e94",
-            "bytes": 8851,
-            "synced_at": "2026-11-30T09:41:48+01:00",
-            "source_hash": "c8c052ee3d0c4d1d6e190fb74adff3501796eec4dc06ef4ff2d1d7b84240d580"
+            "hash": "90aa1797435c9cc12dd33c02a88365f126e313ee4058c1afa0be875e427958e2",
+            "bytes": 8889,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "e0853261ba02056fff44dfa8cc531ddf478ba0318eef9ae2a20f1195ee5c62ee",
+            "format": "curated_v2",
+            "content_hash": "f794c2682f5bc84aca151e824964a9b8b3f3ae336f5fbfd7a0b898c6cc1171a3",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why people trust videos",
+                "what's included",
+                "why brands request this",
+                "what you'll receive",
+                "3 styles we create most",
+                "use in multiple places",
+                "our production process",
+                "why choose my ugc video",
+                "related production services",
+                "frequently asked questions",
+                "would you like a ugc product video?"
+            ]
         },
         "services/ugc-testimonial-videos-company": {
             "status": "synced",
@@ -83,10 +162,26 @@
             "source_file": "services/ugc-testimonial-videos-company.html",
             "markdown_file": "markdown/services/ugc-testimonial-videos-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-testimonial-videos-company.md",
-            "hash": "5beaa0894deb9d143a3b5f6ee47ab584f1d9175549e4286e40fd563d262ed23f",
-            "bytes": 9160,
-            "synced_at": "2026-11-30T09:41:49+01:00",
-            "source_hash": "742c203caa6d8c894133ec70de1926d8d77b16f5d3dc4ddd16daa3b663ce32a1"
+            "hash": "6be61b69866d683bab29189e9e81f2300368e37d8804e3d5105bbad7d943dc07",
+            "bytes": 9329,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "a883e7ae06484ad3a17144e133835402a86f4cb6f8dd078fed1cedbbb76705a8",
+            "format": "curated_v2",
+            "content_hash": "c8603aae1fd652cb3563a8badac9588b29dcacee140c39c0fb40dc1eefc3fd27",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why a peer's word counts more than your own",
+                "what goes into each testimonial",
+                "why it's worth it",
+                "what you'll receive",
+                "three formats that work",
+                "where you can use them",
+                "how we make your videos",
+                "why brands work with us",
+                "pairs well with",
+                "common questions",
+                "ready to make ugc testimonial videos for your brand?"
+            ]
         },
         "services/ugc-unboxing-videos-company": {
             "status": "synced",
@@ -94,10 +189,26 @@
             "source_file": "services/ugc-unboxing-videos-company.html",
             "markdown_file": "markdown/services/ugc-unboxing-videos-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-unboxing-videos-company.md",
-            "hash": "98b3a9803362dc48f9e23a9c1ee2438a93ce1675c935be4d64954bf0c183717b",
-            "bytes": 9088,
-            "synced_at": "2026-11-30T09:41:49+01:00",
-            "source_hash": "64cd59b1a7014dd20485f4700499131a9a1ff793ee3f546a95786c5ed2e1e1cc"
+            "hash": "c8f3b900a2cdd1ef1d9b0fe0976bd5893da4b159b0923a221b451a1bb3aa81aa",
+            "bytes": 9257,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "0c3aa156d6de30970f7cc0e9569008aea13b8c2ccbfbd2a6b9d7bc1439ceae42",
+            "format": "curated_v2",
+            "content_hash": "4a4b6decf220bf63275425112f485bb1cda0efae815a04c15a2ca55a6d5f47c2",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why unboxing videos make people want to buy",
+                "four things we film",
+                "why it's worth it",
+                "what you'll receive",
+                "three formats that work",
+                "where you can use them",
+                "how we make your videos",
+                "why brands work with us",
+                "pairs well with",
+                "common questions",
+                "ready to make ugc unboxing videos for your brand?"
+            ]
         },
         "services/ugc-video-ads-company": {
             "status": "synced",
@@ -105,10 +216,26 @@
             "source_file": "services/ugc-video-ads-company.html",
             "markdown_file": "markdown/services/ugc-video-ads-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-video-ads-company.md",
-            "hash": "a9809cda2a1dfc4d5e15c14e625ff0e7a251c8a22d0ce615b48b473e30b16883",
-            "bytes": 9000,
-            "synced_at": "2026-11-30T09:41:48+01:00",
-            "source_hash": "e981af41637d9452937d0f8c99a9d4f675f32be22e58e1a080c634f5d52338c1"
+            "hash": "7ad7cc671ab9e80482c3ae8ae175a9472584d9ff62e0e59fabc7da3b4ae346d4",
+            "bytes": 9805,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "a9c353a32d552c20c81b324cac9868cebf7f21f63e36938ff2846a41f1cdda1d",
+            "format": "curated_v2",
+            "content_hash": "a41859de9630fc1f7657a0bbc739816701b5003c094d965777a982218a43c5a0",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why brands use ugc video ads for paid social",
+                "what we take care of",
+                "what paid teams get out of it",
+                "what you\u2019ll receive",
+                "three ad styles we make often",
+                "where these ads run",
+                "from brief to ready-to-run ads",
+                "why brands work with us",
+                "pairs well with",
+                "questions people ask",
+                "running paid social? let\u2019s make better ads."
+            ]
         },
         "services/ugc-video-company-in-delhi": {
             "status": "synced",
@@ -116,10 +243,26 @@
             "source_file": "services/ugc-video-company-in-delhi.html",
             "markdown_file": "markdown/services/ugc-video-company-in-delhi.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-video-company-in-delhi.md",
-            "hash": "c8df5103928b2b004500f10354aa9fc7c5eca409119c89dc2c63adcc0b8781c9",
-            "bytes": 9167,
-            "synced_at": "2026-11-30T09:41:49+01:00",
-            "source_hash": "aafe16bc58cf1edfa10d997494e4404ad27a5118b6bedd5c0a5fd579733dce55"
+            "hash": "abed0df757a5fc08d94de3dbc7790a6b239e94ca91a32cd98a16c8c46681cd09",
+            "bytes": 9308,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "68af1bb20fded3b549873ad4eb154a1ffa0678059acbd275970dfb706c9fda40",
+            "format": "curated_v2",
+            "content_hash": "a80394e9a3fc7e7bf2538b2f0e1f873699b151a94f2317e434c5d81bbd84aee8",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why delhi ncr brands work with a local team",
+                "four things we do in delhi",
+                "why it's worth it",
+                "what you'll receive",
+                "three formats that work",
+                "where you can use them",
+                "how we make your videos",
+                "why brands work with us",
+                "pairs well with",
+                "common questions",
+                "ready to work with a ugc video company in delhi?"
+            ]
         },
         "services/ugc-video-creation-company": {
             "status": "synced",
@@ -127,10 +270,26 @@
             "source_file": "services/ugc-video-creation-company.html",
             "markdown_file": "markdown/services/ugc-video-creation-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-video-creation-company.md",
-            "hash": "a13988fd1b91da141fd2d0197eeed89c3f3e50c0e8f6b0ecfbf31155f605b47e",
-            "bytes": 8270,
-            "synced_at": "2026-11-30T09:41:48+01:00",
-            "source_hash": "9b2c928c4764b34186aaccee7e0c7587b9b9ffe86cef50fe08f6167ef11e4417"
+            "hash": "31e1aeb09ae1de97376f2aee1caa075ec506ef7a5c27c0a4e1708a7531b8329b",
+            "bytes": 8514,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "29c4d41633515f5fd9b205953b32aba00fa48d4a32d552a013abaee682c813e9",
+            "format": "curated_v2",
+            "content_hash": "6468a7d24efa0527d29ba2abb5cc1d5e6da8ad5632283eed91d0b3bf1dc5b348",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "a quick word on ugc",
+                "what we take care of",
+                "why d2c and e-commerce brands keep coming back to creator videos",
+                "what you\u2019ll receive",
+                "three styles we use a lot",
+                "use them beyond ads",
+                "from brief to final file: our ugc video creation process",
+                "why brands work with us",
+                "pairs well with our ugc video creation services",
+                "questions people ask",
+                "got a product? let\u2019s talk videos."
+            ]
         },
         "services/ugc-video-editing-company": {
             "status": "synced",
@@ -138,15 +297,31 @@
             "source_file": "services/ugc-video-editing-company.html",
             "markdown_file": "markdown/services/ugc-video-editing-company.md",
             "canonical_url": "https://myugcvideo.in/services/ugc-video-editing-company.md",
-            "hash": "6f24b954d6814b19b5f388fc44cebe31b802d2d5dce4f496ff8469fd208607fa",
-            "bytes": 8337,
-            "synced_at": "2026-11-30T09:41:49+01:00",
-            "source_hash": "8d328b23c69a05167a54d13c53880cc89d33462b10bd3aa2344e3ad6ecea58c9"
+            "hash": "4d1c8e08197514bf951eaac08441e819bd2dd89c8a20c3231b9e4eafe5ae7882",
+            "bytes": 8476,
+            "synced_at": "2026-12-01T07:33:43+01:00",
+            "source_hash": "e9827fd6cc260893c7662a48eed6a034bfe9bd24a82ec0ed8eacd456b4c277c0",
+            "format": "curated_v2",
+            "content_hash": "6d627c1c350b51c87b5d77f62d2545356705de482420b6bfd3553a36e0f06a2b",
+            "managed_headings": [
+                "get a creator matched in 24h",
+                "why great editing decides which ads win",
+                "four pillars of our ugc video editing service",
+                "what your brand actually gains",
+                "specs and deliverables",
+                "video styles that already work",
+                "where our editing fits in your funnel",
+                "our 6-step process",
+                "why brands choose my ugc video",
+                "related production services",
+                "frequently asked questions",
+                "ready to start your ugc video editing service order?"
+            ]
         }
     },
-    "last_updated": "2026-11-30T09:41:49+01:00",
+    "last_updated": "2026-12-01T07:33:44+01:00",
     "reconciliation": {
-        "last_run": "2026-11-26T06:51:48+01:00",
+        "last_run": "2026-12-01T07:33:44+01:00",
         "total_pages": 13,
         "synced_pages": 13,
         "updated": 0,

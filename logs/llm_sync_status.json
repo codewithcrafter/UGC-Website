@@ -28,5 +28,28 @@
         "status_code": 200,
         "count": 2,
         "response": ""
+    },
+    "blog_fingerprints": {
+        "product-photography-shapes-online": "6eff418ffc801d11581100b549c98542766813685cd99dca417add734317dad3",
+        "ugc-instagram-strategy": "c639312b71aff96870fcd643123fd780f377e77bd3a06b4ddefa426983d549db",
+        "authentic-content-and-buying-decisions": "b7edbee3317d91cb871042f5d7a20ea78847c5a4ddf70e73b913dc82b1eef770",
+        "product-photography-guide": "9a6448a097a5d160483709ae16f35a45034ef0907a2c6766e28c6f2898a469c6",
+        "working-with-ugc-creators": "70ab81353353a4061b921f5496738b4ced655858597671e631a3c90feb03363a",
+        "ugc-content-ideas": "7f8ac99ef80bcd40233422ab8deb0882ae5ca293173d572e859c7a1737e2da2e",
+        "how-to-create-ugc-videos": "64f3e53f19141eb92de293bae74e2801a6d3f076c2fb1fca0ea4999769bd162a",
+        "ugc-vs-influencer-marketing": "e3bc7ec5fffe026ab8518ae352f549d5fb114d3aab8acb8788ec72d32a0c4b59",
+        "why-ugc-marketing-matters": "1440142877b456edbc7c80af571a2c30c57779bfdd3505cc8207040a38e00da1",
+        "what-is-ugc": "5c527af859b43c53dfe0f18c92dfe1f9aeef06ef077f586f25891ba40ca9662c"
+    },
+    "service_fingerprints": {
+        "https://myugcvideo.in/services/ugc-video-creation-company": "766057e708322dddb9c2eec7e6a3d329f9e1752a78ceb6a661ca6a3058d69bd0",
+        "https://myugcvideo.in/services/ugc-video-ads-company": "0602f41572d495eb771eebe4ee138222b931da1b1394b7cb5ac246849170a39e",
+        "https://myugcvideo.in/services/ai-ugc-video-creation-company": "3b14ac52879f7f3d92e7833c62eb4400f385beaa78bae19c9fa1d49d1de03085",
+        "https://myugcvideo.in/services/ugc-product-video-company": "365fe9aad18bf56719237ab8b7623ffcb554a3c35ddf95fd9b066272e7c17c46",
+        "https://myugcvideo.in/services/ugc-product-review-videos-company": "d0e1f58f67cf4ae54a24661673ad4303e39d2d14b7aca76996481e95a03a8cfa",
+        "https://myugcvideo.in/services/ugc-video-company-in-delhi": "6b5326321a9cb9b73949127bd57fd0fba8b277982fc1a09ebd7713d6d70a3b1b",
+        "https://myugcvideo.in/services/ugc-unboxing-videos-company": "a29886b8b433a588e8068bb5860e77198906506d16bdf3ca63a76e9a55907a94",
+        "https://myugcvideo.in/services/ugc-testimonial-videos-company": "e139abfe572871a10600fc7f1b9237e7d85fd99a4bb8535cd22b6fb87000439a",
+        "https://myugcvideo.in/services/ugc-video-editing-company": "95f69762b61a5cfcc78ec70a3142cfa90288d1981f1453c67ce36ad532434b7c"
     }
 }

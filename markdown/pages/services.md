@@ -1,423 +1,251 @@
----
-title: "UGC Video Services | Ads, Reviews & Unboxing – MY UGC VIDEO"
-description: "Explore UGC video services from MY UGC VIDEO: UGC video ads, product reviews, unboxing, testimonials and editing by vetted creators for brands."
-canonical_url: "https://myugcvideo.in/services"
-page_type: "services"
-primary_keyword: "UGC video services"
+# UGC Video Services – MY UGC VIDEO
 
----
+* Original page: https://myugcvideo.in/services
+* Page type: Services Page
 
-_UGC VIDEO SERVICES • STUDIO IN DELHI NCR_
+## Summary
 
-# Send us the product. We'll send back the video.
+MY UGC VIDEO is a UGC video studio in Delhi NCR offering creator-led video production for brands. Services include UGC video creation, ad creatives, AI UGC, product videos, reviews, unboxing, testimonials and editing. The process covers creator matching, scripting, filming, editing and delivery, with assets formatted for advertising and social platforms.
 
-We run a UGC video studio in Delhi NCR and offer complete UGC video services for brands. Tell us what you sell and who buys it. We find a creator, write the script, shoot it and edit it so it's ready for your ads.
+## Content
 
-See Services
-[Talk to Us](https://myugcvideo.in/contact)
-Creators we've checked
-We manage the shoot
-Made for paid ads
-Ad rights included
+### Send us the product. We'll send back the video.
 
----
+MY UGC VIDEO runs a UGC video studio in Delhi NCR and offers complete UGC video services for brands. Clients share what they sell and who buys it; the team matches a creator, writes the script, shoots and edits the video for advertising use.
 
-_OUR SERVICES_
+Highlights:
+- Creators are checked/selected
+- Shoot management
+- Content made for paid ads
+- Ad usage rights included (subject to project agreement)
+
+### Quick Enquiry: Get a Creator Matched in 24h
+
+Share brand and project details to receive a custom creator shortlist.
+
+Form fields:
+- Name (required)
+- Email (required)
+- Phone Number (required)
+- Message (optional)
+
+The page says the team will review the brief and contact the customer via WhatsApp or email within 24 hours.
 
 ## Our UGC Video Services: What We Make
 
-Pick one of these UGC video services, or ask for a mix.
-
-01
+Choose an individual service or combine multiple formats.
 
 ### UGC Video Creation Services
-
-A creator talks about your product on camera, like they would to a friend. Use it on your site, your social pages or your ads.
-
-[Details → →](https://myugcvideo.in/services/ugc-video-creation-company)
-02
+A creator talks about a product on camera in a natural, conversational style. Videos can be used on websites, social pages and advertisements.
 
 ### UGC Video Ads
-
-Short vertical UGC ad creatives for Meta, YouTube and Reels. The first three seconds are written to make people stay, and the end tells them what to do.
-
-[Details → →](https://myugcvideo.in/services/ugc-video-ads-company)
-03
+Short vertical UGC ad creatives for Meta, YouTube and Reels. The opening seconds are designed to hold attention and the video ends with a call to action.
 
 ### AI UGC Video Creation
-
-AI presenters and voices, for when you want to test lots of openings fast. We'd suggest running them next to real creator videos.
-
-[Details → →](https://myugcvideo.in/services/ai-ugc-video-creation-company)
-04
+AI presenters and voices for testing multiple hooks and creative variations quickly. The page suggests testing AI videos alongside real creator videos.
 
 ### UGC Product Video
-
-Someone picks up your product and shows it. These UGC product videos have close-ups, how it opens and how it feels.
-
-[Details → →](https://myugcvideo.in/services/ugc-product-video-company)
-05
+Product-focused videos with close-ups, opening/handling shots and demonstrations of product details and feel.
 
 ### UGC Product Review Videos
-
-A creator uses your product and says what they actually think. A few honest comments can convince a buyer more than a perfect review.
-
-[Details → →](https://myugcvideo.in/services/ugc-product-review-videos-company)
-06
+Creator-led product-use and review videos sharing their perspective and experience.
 
 ### UGC Video Company in Delhi
-
-We're in Delhi NCR. Local creators, a place to shoot and scripts that sound right to Indian buyers.
-
-[Details → →](https://myugcvideo.in/services/ugc-video-company-in-delhi)
-07
+Delhi NCR-based production with local creators, shooting space and scripts tailored to Indian audiences.
 
 ### UGC Unboxing Videos
-
-The parcel shows up, gets opened, and the creator reacts. Good for anything with nice packaging.
-
-[Details → →](https://myugcvideo.in/services/ugc-unboxing-videos-company)
-08
+Videos showing package opening and the creator's first reaction, especially suitable for products with appealing packaging.
 
 ### UGC Testimonial Videos
-
-Real customers saying why they bought. Handy for buyers who are still on the fence.
-
-[Details → →](https://myugcvideo.in/services/ugc-testimonial-videos-company)
-09
+Customer-style testimonial videos sharing reasons for buying and helping prospective customers make a decision.
 
 ### UGC Video Editing Service
-
-Got raw footage? Send it over. We'll cut it, add captions and sound, and make a few different openings.
-
-[Details → →](https://myugcvideo.in/services/ugc-video-editing-company)
-
----
-
-_HOW WE THINK_
+Editing for supplied raw footage, including cuts, captions, sound and multiple opening variations.
 
 ## What Each Video Has to Do
 
-Every video in our UGC video services has a few jobs. Here's how we handle them.
+### Attention — Get Noticed Fast
+Scroll-stopping hooks use familiar problems or unexpected visuals in the first seconds.
+- First 3 seconds
+- Unexpected elements
+- Everyday problems
 
-ATTENTION
+### Trust — Look Real
+Natural creator settings, hands-on demonstrations, simple lighting and light editing help the video feel authentic.
+- Home lighting
+- Hands-on demos
+- Light editing
 
-### Get Noticed Fast
+### Action — Say What's Next
+Address likely questions, show value and finish with one clear next step.
+- Answer doubts
+- Show value
+- One clear step
 
-People scroll quickly. So our scroll-stopping hooks show a problem they already know, or something odd to look at in the first few seconds.
+## Six UGC Video Styles
 
-First 3 Seconds
-Something Unexpected
-Everyday Problems
-TRUST
-
-### Look Real
-
-A creator in a normal room, using your product, feels more believable than a studio ad. We keep the lighting and the editing simple.
-
-Home Lighting
-Hands-On Demos
-Light Editing
-ACTION
-
-### Say What's Next
-
-Once someone believes the video, tell them what to do. We handle the doubts they're likely to have and end on one clear step.
-
-Answer Doubts
-Show the Value
-One Clear Step
-
----
-
-_UGC VIDEO STYLES_
-
-## Six Styles We Make Most
-
-These are the styles we shoot most across our UGC video services. All in 9:16 vertical video, made for phones.
-
-9:16 Vertical
+All six styles are made in vertical 9:16 format for mobile viewing.
 
 ### Product Demonstrations
-
-Product demonstration videos with close shots of the texture and how it goes on or works.
-
-9:16 Vertical
+Close shots of product texture, application and how the product works.
 
 ### Unboxing and First Impressions
-
-The parcel arrives, it gets opened, and we catch the first reaction.
-
-9:16 Vertical
+Opening the package and capturing the creator's first reaction.
 
 ### Problem and Solution
-
-Problem-solution video ads start with a small everyday annoyance. Then the product fixes it.
-
-9:16 Vertical
+Start with a common problem and show how the product helps solve it.
 
 ### Everyday Use
-
-The product in a normal day, at home or out.
-
-9:16 Vertical
+Show the product naturally as part of a regular routine at home or outside.
 
 ### Creator Testimonials
-
-A person talking straight to camera. What they doubted before buying, and what changed.
-
-9:16 Vertical
+A creator speaks directly to camera about prior doubts and what changed after using the product.
 
 ### AI Video Variations
-
-Virtual presenters and different voices, for quickly trying out new openings.
-
----
-
-_THE BUYING JOURNEY_
+Virtual presenters and different voice options to test alternative hooks quickly.
 
 ## The Right Video for Where Your Buyer Is
 
-Our UGC video services cover the full funnel. Someone who's never heard of you needs a different video from someone about to buy.
+### Top of Funnel — Haven't Heard of You Yet
+Quick, approachable videos introducing the brand and product.
+Strategic formats:
+- Attention hooks
+- Lifestyle videos
+- Product discovery
+- Creator introductions
 
-Top
-
-### Haven't Heard of You Yet
-
-Easy, quick videos that show who you are and what you sell.
-
-Strategic Formats
-
-- Attention Hooks
-- Lifestyle Videos
-- Product Discovery
-- Creator Introductions
-
-Middle
-
-### Thinking About It
-
-Videos that answer “is this any good?” with demos, comparisons and honest use.
-
-Strategic Formats
-
-- Product Demonstrations
+### Middle of Funnel — Thinking About It
+Videos answering questions about product quality and suitability through demonstrations, comparisons and real use.
+Strategic formats:
+- Product demonstrations
 - Unboxings
-- Creator Reviews
-- Problem and Solution
+- Creator reviews
+- Problem and solution
 
-Bottom
-
-### Ready to Buy
-
-Videos that clear the last doubts, mention the offer and say where to click.
-
-Strategic Formats
-
-- Buy-Now Ads
-- What the Product Does
-- Offer Videos
-- Different Endings
-
----
-
-_DELIVERABLES_
+### Bottom of Funnel — Ready to Buy
+Videos that resolve final doubts, communicate offers and guide viewers to click or buy.
+Strategic formats:
+- Buy-now ads
+- Product-benefit videos
+- Offer videos
+- Different endings
 
 ## Files Ready for Every Platform
 
-Every video from our UGC video services is exported in the sizes ad platforms ask for, with color and sound already fixed.
+Video exports are prepared in common platform dimensions and formats.
 
-9:16
+| Format | Dimensions | Recommended use |
+|---|---|---|
+| Vertical (9:16) | 1080 × 1920 px | Reels, Stories, YouTube Shorts |
+| Portrait (4:5) | 1080 × 1350 px | Instagram and Facebook feed |
+| Square (1:1) | 1080 × 1080 px | Square feed and carousel ads |
+| Landscape (16:9) | 1920 × 1080 px | YouTube ads, websites and desktop |
 
-### Vertical
-
-1080 × 1920 px
-
-Reels, Stories, YouTube Shorts
-
-4:5
-
-### Portrait
-
-1080 × 1350 px
-
-Instagram and Facebook feed
-
-1:1
-
-### Square
-
-1080 × 1080 px
-
-Square feed and carousel ads
-
-16:9
-
-### Landscape
-
-1920 × 1080 px
-
-YouTube ads, website, desktop
-
-Format
-MP4
-Captions
-Burned into the video
-Subtitles
-Separate SRT files
-Hooks
-A few different openings
-Endings
-Different call-to-action versions
-Licensing
-Ad usage rights (commercial usage rights)
-
----
-
-_INDUSTRIES_
+Additional deliverables/features:
+- MP4 files
+- Captions burned into videos
+- Separate SRT subtitle files
+- Multiple hook/opening options
+- CTA/end variations
+- Commercial/ad usage rights as described in the project agreement
 
 ## Brands We Make Videos For
 
-People shop for face cream differently from headphones. So we pick a different creator, script and setting for each product, and our UGC video services fit your category.
-
 ### Beauty & Skincare
-
-UGC for beauty and skincare brands: close-ups of texture, how it goes on, what's in it, and honest before and after clips.
+Close-ups of product texture, application, ingredients and before/after-style clips where appropriate.
 
 ### Fashion & Apparel
-
-UGC for fashion brands: try-ons, how the fabric moves, and a straight look at the fit so buyers worry less about sizing.
+Try-on videos, fabric movement and fit-focused content to help shoppers understand sizing and appearance.
 
 ### Health & Wellness
-
-Real workouts, daily supplement routines and fitness gear in use.
+Fitness routines, wellness product routines and demonstrations of relevant gear.
 
 ### Food & Beverage
-
-UGC for food and beverage brands: the snack pack opening, the pour, the recipe and the first taste.
+Package opening, pouring, recipes and taste reactions.
 
 ### Consumer Tech & Gadgets
-
-UGC for tech and gadget brands: opening the box, pressing the buttons, setting up the desk and walking through the app.
+Unboxing, button/function demonstrations, setup and app walkthroughs.
 
 ### Home & Living
-
-Styled rooms, kitchen tools in use and how a product fits into a real home.
-
----
-
-_OUR PROCESS_
+Room settings, kitchen tools in use and products shown in everyday home environments.
 
 ## From Brief to Final Video
 
-Six steps, the same every time for all our UGC video services. You know what's coming next, and we do the chasing of creators.
+The production process has six steps:
 
-### Briefing
+1. **Briefing:** Share the brand, audience, product and campaign objective.
+2. **Creator Matching:** The team shortlists suitable creators who are available.
+3. **Scripting:** Ideas, hooks and scripts are prepared for client approval before filming.
+4. **Filming:** The creator films the agreed content.
+5. **Editing:** Videos are cut, captions added, pacing adjusted and requested versions created.
+6. **Delivery:** Approved videos are delivered in agreed formats and sizes.
 
-You tell us about the brand, the buyers, the product and what the campaign is for.
+Typical turnaround: **7–12 business days**, depending on project size, feedback speed and creator availability.
 
-### Creator Matching
+## Why Brands Pick MY UGC VIDEO
 
-We shortlist UGC creators for hire who fit your brand and are free to shoot.
-
-### Scripting
-
-We write the ideas, hooks and scripts. You approve them before anyone films.
-
-### Filming
-
-The creator shoots what you agreed on.
-
-### Editing
-
-We cut it, add captions, fix the pacing and make any extra versions you asked for.
-
-### Delivery
-
-You get the approved videos in the sizes you agreed.
-
-### UGC video turnaround is usually 7 to 12 business days.
-
-It depends on how big the project is, how fast feedback comes back and when creators are free.
-
-[Start Briefing →](https://myugcvideo.in/contact)
-
----
-
-_WHY MY UGC VIDEO_
-
-## Why Brands Pick Us
-
-Most of our clients are online stores and marketing teams who need a lot of videos, and need them to be good. Our UGC video services are built for exactly that, from UGC content for e-commerce brands to full campaigns.
-
-Our Own UGC Studio
-Our Own UGC Studio
-Our creative directors run everything, from choosing the creator to exporting the last file.
-01
+### Our Own UGC Studio
+Creative directors oversee creator selection, production and final exports.
 
 ### It Feels Like a Friend's Tip
-
-A creator telling a story about a product doesn't sound like an ad, so people don't scroll past it.
-
-02
+Creator-led product storytelling is designed to sound conversational rather than like a conventional ad.
 
 ### Fewer Reshoots
-
-We make different openings, creators and versions of the same idea. Your media buyer can swap in fresh videos without another shoot.
-
-03
+Different openings, creators and versions can provide fresh creative options without repeating shoots.
 
 ### Ad Rights Included
-
-Your agreement spells out where you can run the videos, like Meta, TikTok, YouTube and Google. [CONFIRM: no royalty later?]
-
-04
+Usage rights and permitted platforms are outlined in the project agreement. Confirm the exact platforms and duration before signing.
 
 ### One Person to Talk To
+A project manager coordinates the process from briefing to delivery, so brands don't need to manage creators directly.
 
-A project manager stays with you from brief to delivery. No more messaging creators on Instagram yourself.
-
----
-
-_FAQS_
-
-## Common Questions
-
-Short answers on rights, creators, timelines and files.
+## Frequently Asked Questions
 
 ### What commercial usage rights do you provide?
-
-You can use the finished videos in paid ads on Meta, TikTok, YouTube and Google. The exact platforms and duration are in your project agreement, so read that before signing.
+Finished videos can be used in paid ads on Meta, TikTok, YouTube and Google. The exact platforms and duration are defined in the project agreement; review it before signing.
 
 ### How long does production take?
-
-Most projects take about 7 to 12 business days, from brief to final video. A big batch or slow feedback can add time.
+Most projects take around 7–12 business days from brief to final video. Larger batches or delayed feedback may extend the timeline.
 
 ### How do you select creators?
-
-We look at your product, your audience and the platform. Then we shortlist creators whose style and followers suit it, and who are free on your dates.
+Creators are shortlisted based on the product, audience, platform, style, follower fit and availability.
 
 ### Do clients approve scripts before filming?
-
-Yes. We send the script and hooks first. Filming starts only after you say yes.
+Yes. Scripts and hooks are shared for approval, and filming begins after approval.
 
 ### What aspect ratios are delivered?
-
-9:16, 4:5, 1:1 and 16:9, as MP4 files. Captions can be burned in, and we can send separate SRT subtitle files too.
+9:16, 4:5, 1:1 and 16:9 MP4 files. Captions may be burned in and separate SRT files can also be provided.
 
 ### How are revisions handled?
+Clients are asked to send feedback together for revisions.
 
-Send all your feedback together and we'll make the changes.
+## Start a Project
 
----
+Have a product to promote? Share the details and the team will propose ideas and a plan for UGC video production.
 
-_START A PROJECT_
+## Contact
 
-## Got a Product? Let's turn it into a video.
+- Email: hello@myugcvideo.in
+- Phone/WhatsApp: +91 98765 43210
+- WhatsApp: https://wa.me/919876543210
 
-Tell us what you sell. Our UGC video services start with a few ideas and a rough plan from us.
+## Internal Links
 
-[Start Your UGC Project](https://myugcvideo.in/contact)
-[Back to Homepage](https://myugcvideo.in/)
+- Home: https://myugcvideo.in/
+- About: https://myugcvideo.in/about
+- Services: https://myugcvideo.in/services
+- Contact: https://myugcvideo.in/contact
+- UGC Video Creation Services: https://myugcvideo.in/services/ugc-video-creation-company
+- UGC Video Ads: https://myugcvideo.in/services/ugc-video-ads-company
+- AI UGC Video Creatio :https://myugcvideo.in/services/ai-ugc-video-creation-company
+- UGC Product Video : https://myugcvideo.in/services/ugc-product-video-company
+- UGC Product Reviews Videos : https://myugcvideo.in/services/ugc-product-review-videos-company
+- UGC Video Company in Delhi : https://myugcvideo.in/services/ugc-video-company-in-delhi
+- UGC Unboxing Videos : https://myugcvideo.in/services/ugc-unboxing-videos-company
+- UGC Testimonial Videos : https://myugcvideo.in/services/ugc-testimonial-videos-company
+- UGC Video Editing Service : https://myugcvideo.in/services/ugc-video-editing-company
+- Blogs: https://myugcvideo.in/blogs
 
----
+## Canonical URL
+
+https://myugcvideo.in/services

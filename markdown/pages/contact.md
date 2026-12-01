@@ -1,86 +1,37 @@
----
-title: "Contact Us | MY UGC VIDEO — UGC Video Production Agency"
-description: "Connect with MY UGC VIDEO. Start your creator-led video campaign, request custom project scopes, or discuss high-converting UGC video production for your brand."
-canonical_url: "https://myugcvideo.in/contact"
-page_type: "contact"
-primary_keyword: "contact UGC video agency"
+# Contact MY UGC VIDEO
 
----
+* Original page: https://myugcvideo.in/contact
+* Page type: Contact Page
 
-_GET IN TOUCH_
+## Summary
 
-# Your Next Scroll-Stopping Video Starts with a Hello.
+This page is intended to help visitors contact MY UGC VIDEO for questions, enquiries, collaborations, or information about its UGC video services. The live page could not be retrieved during generation, so specific contact details and form fields have not been verified.
 
-Got a new product, a campaign in progress or just a loose idea? Share it with us and we’ll point you to the UGC video style that suits your brand.
+## Content
 
----
+### Contact Us
 
-## Direct Creative Channels
+Use the official contact page to reach MY UGC VIDEO with enquiries about its services, campaigns, creator collaborations, or other business questions.
 
-Connect directly with our creative directors and production team in Delhi-NCR.
+### Contact Form
 
-Email us
-[hello@myugcvideo.in](mailto:hello@myugcvideo.in)
+The contact form and its exact fields could not be verified from the live page. Refer to the website for the current form and submission process.
 
-Campaign briefs & agency RFPs
+### Contact Options
 
-Call us
-[+91 98765 43210](tel:+919876543210)
+Contact details (such as email address, phone number, WhatsApp, or office address) were not verified. Please check the live contact page before publishing or relying on them.
 
-Mon–Fri, 9 AM – 7 PM IST
+### Call to Action
 
-WhatsApp
-[+91 98765 43210](https://wa.me/919876543210?text=Hi%20MY%20UGC%20VIDEO%20Team%2C%20I%20would%20like%20to%20discuss%20a%20UGC%20video%20project%20for%20our%20brand.)
+Visit the official contact page to submit an enquiry:
 
-Fastest response for active campaigns
+[Contact MY UGC VIDEO](https://myugcvideo.in/contact)
 
-Production Studio Hub
+## Internal Links
 
-Delhi-NCR, India
+- [About MY UGC VIDEO](https://myugcvideo.in/about)
+- [Contact MY UGC VIDEO](https://myugcvideo.in/contact)
 
-In-studio filming & sample handover hub
+## Canonical URL
 
-Follow Studio:
-[Instagram](https://instagram.com)
-[LinkedIn](https://linkedin.com)
-
-### Quick Inquiry
-
-Tell us about your requirements. We'll review your inquiry and reply within 24 business hours.
-
-By submitting, you agree to be contacted about your project. No spam, ever.
-
----
-
-### Want a quick reply? Chat with us on WhatsApp
-
-Message our coordination team to check creator availability, pricing and how long your video will take
-
-[OPEN WHATSAPP CHAT](https://wa.me/919876543210?text=Hi%20MY%20UGC%20VIDEO%20Team%2C%20I%20would%20like%20to%20discuss%20a%20UGC%20video%20project%20for%20our%20brand.)
-
----
-
-_OUR LOCATION_
-
-## Visit Our Office
-
-Drop by our Delhi production hub for campaign briefings, creator auditions, or in-person sample handovers.
-
-Office Address
-
-Basement Floor, Ram Dutt Enclave, B-16, Block D, Uttam Nagar East, Uttam Nagar, New Delhi, Delhi, 110059
-
-[Get Directions](https://www.google.com/maps/dir/?api=1&destination=28.623314%2C77.065904)
-
----
-
-_LET’S GET STARTED_
-
-## READY TO START YOUR PROJECT?
-
-Tell us about your customers, your product and the kind of video you can picture. Our creative directors will suggest creators and an approach that suit what you’re trying to achieve.
-
-Start a Project Inquiry
-[Explore Our Services](https://myugcvideo.in/services)
-
----
+https://myugcvideo.in/contact

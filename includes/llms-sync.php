@@ -452,6 +452,17 @@ function saveLlmsSyncStatus(array $status): void {
         @mkdir($logDir, 0755, true);
     }
     $statusFile = $logDir . DIRECTORY_SEPARATOR . 'llm_sync_status.json';
+    if (file_exists($statusFile)) {
+        $prev = json_decode((string)@file_get_contents($statusFile), true);
+        if (is_array($prev)) {
+            if (!isset($status['blog_fingerprints']) && isset($prev['blog_fingerprints'])) {
+                $status['blog_fingerprints'] = $prev['blog_fingerprints'];
+            }
+            if (!isset($status['service_fingerprints']) && isset($prev['service_fingerprints'])) {
+                $status['service_fingerprints'] = $prev['service_fingerprints'];
+            }
+        }
+    }
     @file_put_contents($statusFile, json_encode($status, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 }
 
@@ -652,7 +663,7 @@ function getPublishedBlogArticles(): array {
     try {
         $db = getDb();
         $stmt = $db->query(
-            "SELECT p.id, p.title, p.slug, p.excerpt, p.meta_description, p.published_at, p.updated_at,
+            "SELECT p.id, p.title, p.slug, p.excerpt, p.meta_title, p.meta_description, p.published_at, p.updated_at,
                     c.name AS category_name, p.canonical_url
              FROM blog_posts p
              LEFT JOIN categories c ON p.category_id = c.id
@@ -662,8 +673,10 @@ function getPublishedBlogArticles(): array {
         $posts = $stmt->fetchAll();
 
         foreach ($posts as $p) {
-            $title = trim($p['title']);
-            $desc = !empty($p['meta_description']) ? trim($p['meta_description']) : trim($p['excerpt']);
+            $title = html_entity_decode(trim($p['title']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $metaTitle = !empty($p['meta_title']) ? html_entity_decode(trim($p['meta_title']), ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+            $rawDesc = !empty($p['meta_description']) ? trim($p['meta_description']) : trim($p['excerpt']);
+            $desc = html_entity_decode($rawDesc, ENT_QUOTES | ENT_HTML5, 'UTF-8');
             if (empty($desc)) {
                 $desc = 'Strategic analysis and performance marketing insights on User Generated Content by MY UGC VIDEO.';
             }
@@ -679,6 +692,7 @@ function getPublishedBlogArticles(): array {
             $articles[] = [
                 'id'           => (int)$p['id'],
                 'title'        => $title,
+                'meta_title'   => $metaTitle,
                 'slug'         => $p['slug'],
                 'description'  => $desc,
                 'url'          => $val['clean_url'],
@@ -1169,184 +1183,529 @@ function resolvePublicUrlForFileKey(string $fileKey): ?string {
  * 9. LLM Documentation Generator (llms.txt)
  * -------------------------------------------------------------------------
  */
-function generateLlmsDocumentationText(): string {
-    $overview = getStudioOverview();
-    $corePages = getPublicCorePages();
-    $servicePages = getPublicServicePages();
-    $blogArticles = getPublishedBlogArticles();
-    $markdownFiles = discoverPublicMarkdownFiles();
-    $jsonSchemas = discoverPublicJsonSchemas();
-    $sqlSchemas = discoverPublicSqlSchemas();
-    $baseUrl = getLlmCanonicalBaseUrl();
+/**
+ * -------------------------------------------------------------------------
+ * 9. LLM Documentation Generator (llms.txt) — Section-Level Compatibility Layer
+ * -------------------------------------------------------------------------
+ */
 
-    $lines = [];
+/**
+ * Parse an existing llms.txt document into its preamble and ordered ## sections.
+ *
+ * @return array{preamble: string, sections: array<int, array{heading: string, name: string, lines: array<int, string>}>}
+ */
+function parseLlmsDocumentSections(string $rawContent): array {
+    $normalized = str_replace(["\r\n", "\r"], "\n", $rawContent);
+    $allLines = explode("\n", $normalized);
+    $preambleLines = [];
+    $sections = [];
+    $current = null;
 
-    // Title, Description, Website and Purpose Statement
-    $lines[] = "# " . $overview['brand_name'];
-    $lines[] = "";
-    $lines[] = "> " . $overview['tagline'] . " " . $overview['overview'];
-    $lines[] = "";
-    $lines[] = "Website: " . $overview['canonical_url'];
-    $lines[] = "";
-    $lines[] = "This file indexes website pages, services, articles, and resources intended for AI systems, language models, and search agents seeking structured information about MY UGC VIDEO.";
-    $lines[] = "";
+    foreach ($allLines as $line) {
+        if (preg_match('/^##\s+(.+?)\s*$/', $line, $m)) {
+            if ($current !== null) {
+                $sections[] = $current;
+            }
+            $current = [
+                'heading' => $line,
+                'name'    => trim($m[1]),
+                'lines'   => []
+            ];
+        } else {
+            if ($current === null) {
+                $preambleLines[] = $line;
+            } else {
+                $current['lines'][] = $line;
+            }
+        }
+    }
 
-    // 1. Home
-    $homePage = null;
+    if ($current !== null) {
+        $sections[] = $current;
+    }
+
+    return [
+        'preamble' => rtrim(implode("\n", $preambleLines), "\n"),
+        'sections' => $sections
+    ];
+}
+
+/**
+ * Extract HTML <title> and <meta name="description"> from a local HTML file.
+ *
+ * @return array{title: string, description: string}
+ */
+function extractHtmlTitleAndDescription(string $relFile, string $fallbackTitle, string $fallbackDesc): array {
+    $fullPath = CMS_ROOT . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relFile);
+    $title = $fallbackTitle;
+    $desc = $fallbackDesc;
+
+    if (is_file($fullPath) && is_readable($fullPath)) {
+        $html = @file_get_contents($fullPath);
+        if (is_string($html) && $html !== '') {
+            if (preg_match('/<title[^>]*>(.*?)<\/title>/is', $html, $tm)) {
+                $t = trim(html_entity_decode(strip_tags($tm[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($t !== '') $title = $t;
+            }
+            if (preg_match('/<meta\s+name=["\']description["\']\s+content=["\'](.*?)["\']/is', $html, $dm) ||
+                preg_match('/<meta\s+content=["\'](.*?)["\']\s+name=["\']description["\']/is', $html, $dm)) {
+                $d = trim(html_entity_decode($dm[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($d !== '') $desc = $d;
+            }
+        }
+    }
+
+    $title = preg_replace('/\s+/', ' ', $title) ?? $title;
+    $desc = preg_replace('/\s+/', ' ', $desc) ?? $desc;
+    return ['title' => $title, 'description' => $desc];
+}
+
+/**
+ * Compute current DB/HTML fingerprints for published blogs and valid service pages
+ * to support incremental section-level updates without overwriting curated text.
+ *
+ * @return array{blog_fingerprints: array<string, string>, service_fingerprints: array<string, string>}
+ */
+function computeLlmsDynamicFingerprints(array $blogArticles, array $servicePages): array {
+    $blogFp = [];
+    foreach ($blogArticles as $art) {
+        $slug = (string)($art['slug'] ?? '');
+        if ($slug === '') continue;
+        $blogFp[$slug] = hash('sha256', implode('|', [
+            (string)($art['title'] ?? ''),
+            (string)($art['meta_title'] ?? ''),
+            (string)($art['description'] ?? ''),
+            (string)($art['url'] ?? '')
+        ]));
+    }
+
+    $serviceFp = [];
+    foreach ($servicePages as $sp) {
+        $url = rtrim((string)($sp['url'] ?? ''), '/');
+        if ($url === '') continue;
+        $meta = extractHtmlTitleAndDescription((string)($sp['file'] ?? ''), (string)($sp['title'] ?? ''), (string)($sp['description'] ?? ''));
+        $serviceFp[$url] = hash('sha256', $meta['title'] . '|' . $meta['description']);
+    }
+
+    return [
+        'blog_fingerprints'    => $blogFp,
+        'service_fingerprints' => $serviceFp
+    ];
+}
+
+/**
+ * Format a single blog entry in the authoritative llms.txt style.
+ */
+function formatLlmsBlogBullet(array $art): string {
+    $displayTitle = !empty($art['meta_title']) ? trim((string)$art['meta_title']) : trim((string)$art['title']);
+    if ($displayTitle === '') {
+        $displayTitle = 'Article | MY UGC VIDEO';
+    }
+    $desc = preg_replace('/\s+/', ' ', trim((string)($art['description'] ?? '')));
+    return "- [{$displayTitle}](" . $art['url'] . "): {$desc}";
+}
+
+/**
+ * Synchronize the ## Blog section lines while preserving existing curated text unless
+ * a post's DB metadata changed, removing deleted/unpublished posts, and adding new/missing posts.
+ */
+function syncLlmsBlogSectionLines(array $existingLines, array $blogArticles, array $storedBlogFp, array $currentBlogFp): array {
+    $bySlug = [];
+    foreach ($blogArticles as $art) {
+        $bySlug[(string)$art['slug']] = $art;
+    }
+
+    $seenSlugs = [];
+    $out = [];
+    $leadingBlank = false;
+
+    foreach ($existingLines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            if (!empty($out) && end($out) !== '') {
+                $out[] = '';
+            } elseif (empty($out)) {
+                $leadingBlank = true;
+            }
+            continue;
+        }
+
+        if (preg_match('/^-\s+\[.*?\]\((https?:\/\/[^)\s]+)\)(?::\s*.*)?$/i', $trimmed, $m)) {
+            $linkUrl = rtrim($m[1], '/');
+            $path = parse_url($linkUrl, PHP_URL_PATH) ?: '';
+            if (preg_match('#^/blog/([^/]+)$#i', $path, $bm)) {
+                $slug = urldecode($bm[1]);
+                if (!isset($bySlug[$slug])) {
+                    // Post was deleted, drafted, or scheduled in future -> remove stale entry
+                    continue;
+                }
+                if (isset($seenSlugs[$slug])) {
+                    // Prevent duplicate blog entries
+                    continue;
+                }
+                $seenSlugs[$slug] = true;
+                $changedInDb = isset($storedBlogFp[$slug]) && isset($currentBlogFp[$slug]) && ($storedBlogFp[$slug] !== $currentBlogFp[$slug]);
+                $out[] = $changedInDb ? formatLlmsBlogBullet($bySlug[$slug]) : $line;
+                continue;
+            }
+        }
+
+        // Preserve any non-blog manual line in ## Blog
+        $out[] = $line;
+    }
+
+    // Append any eligible published blog posts not yet present in ## Blog
+    foreach ($blogArticles as $art) {
+        $slug = (string)$art['slug'];
+        if (isset($seenSlugs[$slug])) continue;
+        $seenSlugs[$slug] = true;
+        $out[] = formatLlmsBlogBullet($art);
+    }
+
+    while (!empty($out) && end($out) === '') {
+        array_pop($out);
+    }
+    if ($leadingBlank && !empty($out)) {
+        array_unshift($out, '');
+    }
+    return $out;
+}
+
+/**
+ * Synchronize the ## Services section lines while preserving curated order/copy,
+ * removing deleted service pages, and adding newly added valid service pages.
+ */
+function syncLlmsServicesSectionLines(array $existingLines, array $servicePages, array $corePages, array $storedServiceFp, array $currentServiceFp): array {
+    $byUrl = [];
+    foreach ($servicePages as $sp) {
+        $byUrl[rtrim((string)$sp['url'], '/')] = $sp;
+    }
+
+    $servicesOverviewUrl = null;
     foreach ($corePages as $cp) {
-        if ($cp['title'] === 'Home' || $cp['url'] === $baseUrl || $cp['url'] === $baseUrl . '/' || $cp['file'] === 'index.html') {
-            $homePage = $cp;
+        if (($cp['file'] ?? '') === 'services.html') {
+            $servicesOverviewUrl = rtrim((string)$cp['url'], '/');
             break;
         }
     }
-    if ($homePage) {
-        $lines[] = "## Home";
-        $lines[] = "- [Homepage](" . $homePage['url'] . "): " . $homePage['description'];
-        $lines[] = "";
-    }
 
-    // 2. Company (About Us & Contact)
-    $companyPages = [];
-    foreach ($corePages as $cp) {
-        if ($cp['file'] === 'about.html') {
-            $companyPages[] = [
-                'title' => 'About Us',
-                'url'   => $cp['url'],
-                'desc'  => $cp['description']
-            ];
-        } elseif ($cp['file'] === 'contact.html') {
-            $companyPages[] = [
-                'title' => 'Contact',
-                'url'   => $cp['url'],
-                'desc'  => $cp['description']
-            ];
-        }
-    }
-    if (!empty($companyPages)) {
-        $lines[] = "## Company";
-        foreach ($companyPages as $comp) {
-            $lines[] = "- [" . $comp['title'] . "](" . $comp['url'] . "): " . $comp['desc'];
-        }
-        $lines[] = "";
-    }
+    $seenUrls = [];
+    $out = [];
+    $leadingBlank = false;
 
-    // 3. Services (Main Services Listing + Verified Dedicated Service Pages)
-    $servicesListingPage = null;
-    $blogsListingPage = null;
-    foreach ($corePages as $cp) {
-        if ($cp['file'] === 'services.html') {
-            $servicesListingPage = $cp;
-        } elseif ($cp['file'] === 'blogs.php') {
-            $blogsListingPage = $cp;
-        }
-    }
-
-    if ($servicesListingPage || !empty($servicePages)) {
-        $lines[] = "## Services";
-        if ($servicesListingPage) {
-            $lines[] = "- [" . $servicesListingPage['title'] . "](" . $servicesListingPage['url'] . "): " . $servicesListingPage['description'];
-        }
-        foreach ($servicePages as $sp) {
-            $lines[] = "- [" . $sp['title'] . "](" . $sp['url'] . "): " . $sp['description'];
-        }
-        $lines[] = "";
-    }
-
-    // 4. Blog (Main Blogs Listing + Published Editorial & Insights)
-    if ($blogsListingPage || !empty($blogArticles)) {
-        $lines[] = "## Blog";
-        if ($blogsListingPage) {
-            $lines[] = "- [" . $blogsListingPage['title'] . "](" . $blogsListingPage['url'] . "): " . $blogsListingPage['description'];
-        }
-        foreach ($blogArticles as $art) {
-            $lines[] = "- [" . $art['title'] . "](" . $art['url'] . "): " . $art['description'];
-        }
-        $lines[] = "";
-    }
-
-    // 5. Important Website Resources (Schemas, Knowledge Bases & Documentation)
-    $resourceItems = [];
-
-    // Approved JSON Schemas (excluding individual blog post schemas already in ## Blog)
-    foreach ($jsonSchemas as $js) {
-        if (preg_match('/^(?:blog|post)-\d+-/i', $js['filename'])) {
+    foreach ($existingLines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            if (!empty($out) && end($out) !== '') {
+                $out[] = '';
+            } elseif (empty($out)) {
+                $leadingBlank = true;
+            }
             continue;
         }
-        $resourceItems[] = [
-            'title' => $js['title'],
-            'url'   => $js['url'],
-            'desc'  => $js['description']
-        ];
-    }
 
-    // Approved SQL Schemas
-    foreach ($sqlSchemas as $ss) {
-        $resourceItems[] = [
-            'title' => $ss['title'],
-            'url'   => $ss['url'],
-            'desc'  => $ss['description']
-        ];
-    }
-
-    // Eligible Public Markdown Files (excluding blog post markdown already in ## Blog)
-    foreach ($markdownFiles as $mf) {
-        if ($mf['category'] === 'Editorial Articles' || preg_match('/^post-\d+-/i', $mf['filename'])) {
-            continue;
-        }
-        $lowerUrl = strtolower($mf['url']);
-        if (str_contains($lowerUrl, '/home.md') || str_contains($lowerUrl, '/index.md') || str_contains($lowerUrl, 'pages/home.md')) {
-            continue;
-        }
-        $resourceItems[] = [
-            'title' => $mf['title'],
-            'url'   => $mf['url'],
-            'desc'  => $mf['description']
-        ];
-    }
-
-    if (!empty($resourceItems)) {
-        $lines[] = "## Important Website Resources";
-        foreach ($resourceItems as $res) {
-            $val = validatePublicSeoUrl($res['url']);
-            if (!$val['valid']) {
-                error_log("llms.txt generation: Rejected non-public resource URL '{$res['url']}': " . $val['error']);
+        if (preg_match('/^-\s+\[.*?\]\((https?:\/\/[^)\s]+)\)(?::\s*.*)?$/i', $trimmed, $m)) {
+            $linkUrl = rtrim($m[1], '/');
+            $path = parse_url($linkUrl, PHP_URL_PATH) ?: '';
+            if ($path === '/services') {
+                if ($servicesOverviewUrl === null || isset($seenUrls[$linkUrl])) {
+                    continue;
+                }
+                $seenUrls[$linkUrl] = true;
+                $out[] = $line;
                 continue;
             }
-            $lines[] = "- [" . $res['title'] . "](" . $val['clean_url'] . "): " . $res['desc'];
+            if (preg_match('#^/services/([^/]+)$#i', $path)) {
+                if (!isset($byUrl[$linkUrl]) || isset($seenUrls[$linkUrl])) {
+                    continue;
+                }
+                $seenUrls[$linkUrl] = true;
+                $changedOnDisk = isset($storedServiceFp[$linkUrl]) && isset($currentServiceFp[$linkUrl]) && ($storedServiceFp[$linkUrl] !== $currentServiceFp[$linkUrl]);
+                if ($changedOnDisk) {
+                    $sp = $byUrl[$linkUrl];
+                    $meta = extractHtmlTitleAndDescription((string)$sp['file'], (string)$sp['title'], (string)$sp['description']);
+                    $out[] = "- [{$meta['title']}]({$linkUrl}): {$meta['description']}";
+                } else {
+                    $out[] = $line;
+                }
+                continue;
+            }
         }
-        $lines[] = "";
+
+        $out[] = $line;
     }
+
+    if ($servicesOverviewUrl !== null && !isset($seenUrls[$servicesOverviewUrl])) {
+        foreach ($corePages as $cp) {
+            if (($cp['file'] ?? '') === 'services.html') {
+                $meta = extractHtmlTitleAndDescription('services.html', (string)$cp['title'], (string)$cp['description']);
+                $out[] = "- [{$meta['title']}]({$servicesOverviewUrl}): {$meta['description']}";
+                $seenUrls[$servicesOverviewUrl] = true;
+                break;
+            }
+        }
+    }
+
+    foreach ($servicePages as $sp) {
+        $u = rtrim((string)$sp['url'], '/');
+        if (isset($seenUrls[$u])) continue;
+        $seenUrls[$u] = true;
+        $meta = extractHtmlTitleAndDescription((string)$sp['file'], (string)$sp['title'], (string)$sp['description']);
+        $out[] = "- [{$meta['title']}]({$u}): {$meta['description']}";
+    }
+
+    while (!empty($out) && end($out) === '') {
+        array_pop($out);
+    }
+    if ($leadingBlank && !empty($out)) {
+        array_unshift($out, '');
+    }
+    return $out;
+}
+
+/**
+ * Validate and synchronize Markdown resource links inside an explicit resources section
+ * (or prune broken internal .md links in any section without touching manual entries).
+ */
+function syncLlmsMarkdownResourceLines(array $existingLines, array $markdownFiles, bool $appendMissingPublicMd = false): array {
+    $validMdByUrl = [];
+    foreach ($markdownFiles as $mf) {
+        $u = rtrim((string)($mf['url'] ?? ''), '/');
+        if ($u === '') continue;
+        $val = validatePublicSeoUrl($u, 'markdown');
+        if ($val['valid']) {
+            $validMdByUrl[rtrim($val['clean_url'], '/')] = [
+                'title' => (string)$mf['title'],
+                'url'   => $val['clean_url'],
+                'desc'  => (string)$mf['description']
+            ];
+        }
+    }
+
+    $baseUrl = getLlmCanonicalBaseUrl();
+    $seenUrls = [];
+    $out = [];
+    $leadingBlank = false;
+
+    foreach ($existingLines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            if (!empty($out) && end($out) !== '') {
+                $out[] = '';
+            } elseif (empty($out)) {
+                $leadingBlank = true;
+            }
+            continue;
+        }
+
+        if (preg_match('/^-\s+\[.*?\]\((https?:\/\/[^)\s]+\.md)\)(?::\s*.*)?$/i', $trimmed, $m)) {
+            $mdUrl = rtrim($m[1], '/');
+            if (str_starts_with($mdUrl, $baseUrl)) {
+                $val = validatePublicSeoUrl($mdUrl, 'markdown');
+                if (!$val['valid']) {
+                    continue;
+                }
+                if (isset($seenUrls[$mdUrl])) {
+                    continue;
+                }
+                $seenUrls[$mdUrl] = true;
+            }
+        }
+
+        $out[] = $line;
+    }
+
+    if ($appendMissingPublicMd) {
+        foreach ($validMdByUrl as $u => $info) {
+            if (isset($seenUrls[$u])) continue;
+            $seenUrls[$u] = true;
+            $out[] = "- [{$info['title']}]({$info['url']}): {$info['desc']}";
+        }
+    }
+
+    while (!empty($out) && end($out) === '') {
+        array_pop($out);
+    }
+    if ($leadingBlank && !empty($out)) {
+        array_unshift($out, '');
+    }
+    return $out;
+}
+
+/**
+ * Build a default new-format llms.txt document when no llms.txt exists on disk yet.
+ */
+function buildDefaultNewLlmsDocument(array $corePages, array $servicePages, array $blogArticles): string {
+    $baseUrl = getLlmCanonicalBaseUrl();
+    $lines = [
+        "# myugcvideo.in",
+        "",
+        "> MY UGC VIDEO is a premier UGC video production agency for brands. Creator-led content, product demos, unboxing videos, testimonials, and performance marketing video ads.",
+        "",
+        "Generated by [llmstxtgenerate.com](https://llmstxtgenerate.com) to help LLMs understand and index this website.",
+        ""
+    ];
+
+    $homeMeta = extractHtmlTitleAndDescription('index.html', 'MY UGC VIDEO — UGC Video Production Agency for Brands', 'MY UGC VIDEO is a premier UGC video production agency for brands.');
+    $lines[] = "## Home";
+    $lines[] = "";
+    $lines[] = "- [{$homeMeta['title']}]({$baseUrl}/): {$homeMeta['description']}";
+    $lines[] = "";
+
+    $lines[] = "## Blog";
+    $lines[] = "";
+    foreach ($blogArticles as $art) {
+        $lines[] = formatLlmsBlogBullet($art);
+    }
+    $lines[] = "";
+
+    $aboutMeta = extractHtmlTitleAndDescription('about.html', 'About Us | MY UGC VIDEO', 'Discover MY UGC VIDEO.');
+    $lines[] = "## About";
+    $lines[] = "";
+    $lines[] = "- [{$aboutMeta['title']}]({$baseUrl}/about): {$aboutMeta['description']}";
+    $lines[] = "";
+
+    $contactMeta = extractHtmlTitleAndDescription('contact.html', 'Contact Us | MY UGC VIDEO', 'Connect with MY UGC VIDEO.');
+    $lines[] = "## Contact";
+    $lines[] = "";
+    $lines[] = "- [{$contactMeta['title']}]({$baseUrl}/contact): {$contactMeta['description']}";
+    $lines[] = "";
+
+    $lines[] = "## Services";
+    $lines[] = "";
+    foreach ($servicePages as $sp) {
+        $meta = extractHtmlTitleAndDescription((string)$sp['file'], (string)$sp['title'], (string)$sp['description']);
+        $lines[] = "- [{$meta['title']}]({$sp['url']}): {$meta['description']}";
+    }
+    $svcListMeta = extractHtmlTitleAndDescription('services.html', 'UGC Video Services | MY UGC VIDEO', 'Explore UGC video services from MY UGC VIDEO.');
+    $lines[] = "- [{$svcListMeta['title']}]({$baseUrl}/services): {$svcListMeta['description']}";
+    $lines[] = "";
+
+    $blogsMeta = extractHtmlTitleAndDescription('blogs.php', 'The Creator Journal — UGC Insights, Trends & Strategy | MY UGC VIDEO', 'Explore in-depth articles on UGC video strategy.');
+    $lines[] = "## Blogs";
+    $lines[] = "";
+    $lines[] = "- [{$blogsMeta['title']}]({$baseUrl}/blogs): {$blogsMeta['description']}";
+    $lines[] = "";
 
     return rtrim(implode("\n", $lines)) . "\n";
 }
 
+function generateLlmsDocumentationText(): string {
+    $corePages = getPublicCorePages();
+    $servicePages = getPublicServicePages();
+    $blogArticles = getPublishedBlogArticles();
+    $markdownFiles = discoverPublicMarkdownFiles();
+
+    $llmsPath = CMS_ROOT . DIRECTORY_SEPARATOR . 'llms.txt';
+    $existingRaw = is_file($llmsPath) ? @file_get_contents($llmsPath) : false;
+
+    if (!is_string($existingRaw) || trim($existingRaw) === '') {
+        return buildDefaultNewLlmsDocument($corePages, $servicePages, $blogArticles);
+    }
+
+    $parsed = parseLlmsDocumentSections($existingRaw);
+    if (empty($parsed['sections'])) {
+        return buildDefaultNewLlmsDocument($corePages, $servicePages, $blogArticles);
+    }
+
+    $status = getLlmsSyncStatus();
+    $storedBlogFp = is_array($status['blog_fingerprints'] ?? null) ? $status['blog_fingerprints'] : [];
+    $storedServiceFp = is_array($status['service_fingerprints'] ?? null) ? $status['service_fingerprints'] : [];
+    $currentFps = computeLlmsDynamicFingerprints($blogArticles, $servicePages);
+
+    $outLines = [];
+    if ($parsed['preamble'] !== '') {
+        $outLines[] = $parsed['preamble'];
+        $outLines[] = "";
+    }
+
+    $hasBlogSection = false;
+    $hasServicesSection = false;
+
+    foreach ($parsed['sections'] as $sec) {
+        $nameLower = strtolower(trim($sec['name']));
+        $secLines = $sec['lines'];
+
+        if ($nameLower === 'blog') {
+            $hasBlogSection = true;
+            $secLines = syncLlmsBlogSectionLines($secLines, $blogArticles, $storedBlogFp, $currentFps['blog_fingerprints']);
+        } elseif ($nameLower === 'services') {
+            $hasServicesSection = true;
+            $secLines = syncLlmsServicesSectionLines($secLines, $servicePages, $corePages, $storedServiceFp, $currentFps['service_fingerprints']);
+        } elseif (in_array($nameLower, ['markdown resources', 'important website resources', 'markdown', 'documentation'], true)) {
+            $secLines = syncLlmsMarkdownResourceLines($secLines, $markdownFiles, true);
+        } else {
+            // Preserve manual sections verbatim, only pruning genuinely invalid internal .md URLs if any exist
+            $secLines = syncLlmsMarkdownResourceLines($secLines, $markdownFiles, false);
+        }
+
+        $outLines[] = $sec['heading'];
+        foreach ($secLines as $sl) {
+            $outLines[] = $sl;
+        }
+        $outLines[] = "";
+    }
+
+    if (!$hasBlogSection && !empty($blogArticles)) {
+        $outLines[] = "## Blog";
+        $outLines[] = "";
+        foreach ($blogArticles as $art) {
+            $outLines[] = formatLlmsBlogBullet($art);
+        }
+        $outLines[] = "";
+    }
+
+    if (!$hasServicesSection && !empty($servicePages)) {
+        $outLines[] = "## Services";
+        $outLines[] = "";
+        foreach (syncLlmsServicesSectionLines([], $servicePages, $corePages, $storedServiceFp, $currentFps['service_fingerprints']) as $sl) {
+            $outLines[] = $sl;
+        }
+        $outLines[] = "";
+    }
+
+    return rtrim(implode("\n", $outLines)) . "\n";
+}
+
 /**
- * Synchronize llms.txt atomically
+ * Synchronize llms.txt atomically (idempotent, section-level preservation)
  */
 function syncLlmsTxt(): array {
     $targetFile = CMS_ROOT . DIRECTORY_SEPARATOR . 'llms.txt';
 
     try {
         $docContent = generateLlmsDocumentationText();
-        if (empty($docContent) || strlen($docContent) < 500) {
+        if (empty($docContent) || strlen($docContent) < 200) {
             throw new RuntimeException("Generated LLM documentation is empty or incomplete.");
         }
 
-        $tmpFile = CMS_ROOT . DIRECTORY_SEPARATOR . 'llms.txt.tmp.' . bin2hex(random_bytes(6));
-        $bytesWritten = file_put_contents($tmpFile, $docContent);
-        if ($bytesWritten === false || $bytesWritten !== strlen($docContent)) {
-            throw new RuntimeException("Failed to write full contents to temporary llms.txt.");
-        }
+        $existingContent = file_exists($targetFile) ? @file_get_contents($targetFile) : false;
+        $changed = ($existingContent === false || str_replace("\r\n", "\n", $existingContent) !== $docContent);
 
-        if (!@rename($tmpFile, $targetFile)) {
-            @unlink($targetFile);
+        if ($changed) {
+            $tmpFile = CMS_ROOT . DIRECTORY_SEPARATOR . 'llms.txt.tmp.' . bin2hex(random_bytes(6));
+            $bytesWritten = file_put_contents($tmpFile, $docContent);
+            if ($bytesWritten === false || $bytesWritten !== strlen($docContent)) {
+                throw new RuntimeException("Failed to write full contents to temporary llms.txt.");
+            }
+
             if (!@rename($tmpFile, $targetFile)) {
-                @unlink($tmpFile);
-                throw new RuntimeException("Atomic rename failed for llms.txt.");
+                @unlink($targetFile);
+                if (!@rename($tmpFile, $targetFile)) {
+                    @unlink($tmpFile);
+                    throw new RuntimeException("Atomic rename failed for llms.txt.");
+                }
             }
         }
 
-        return ['success' => true, 'target' => $targetFile];
+        // Persist dynamic fingerprints so subsequent edits are detected accurately while manual copy is preserved
+        $fps = computeLlmsDynamicFingerprints(getPublishedBlogArticles(), getPublicServicePages());
+        $status = getLlmsSyncStatus();
+        $status['blog_fingerprints'] = $fps['blog_fingerprints'];
+        $status['service_fingerprints'] = $fps['service_fingerprints'];
+        saveLlmsSyncStatus($status);
+
+        return ['success' => true, 'target' => $targetFile, 'changed' => $changed];
     } catch (Throwable $e) {
         return ['success' => false, 'error' => $e->getMessage()];
     }

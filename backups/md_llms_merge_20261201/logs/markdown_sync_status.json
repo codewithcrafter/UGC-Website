@@ -1,0 +1,157 @@
+{
+    "pages": {
+        "about": {
+            "status": "synced",
+            "action": "written",
+            "source_file": "about.html",
+            "markdown_file": "markdown/pages/about.md",
+            "canonical_url": "https://myugcvideo.in/about.md",
+            "hash": "6cac212f341b1337c82dc3dd9297ed99dbd1c852d9acc33dc19e3f4ef335c264",
+            "bytes": 4549,
+            "synced_at": "2026-12-01T06:55:38+01:00",
+            "source_hash": "fe6ace68e45c35691fcda34c77026d903e21cb0cc6219b74552cb130cd094ff5"
+        },
+        "services": {
+            "status": "synced",
+            "action": "written",
+            "source_file": "services.html",
+            "markdown_file": "markdown/pages/services.md",
+            "canonical_url": "https://myugcvideo.in/services.md",
+            "hash": "5c22677c9c92021f6c566983bb283c220c64c04e23172f01e8d47b2063dfcb6b",
+            "bytes": 10215,
+            "synced_at": "2026-12-01T07:01:21+01:00",
+            "source_hash": "e44b6b73a815b0c2836bfdda2dab64ccb7daa7ccbf6ca940f260e279d5c457ff"
+        },
+        "contact": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "contact.html",
+            "markdown_file": "markdown/pages/contact.md",
+            "canonical_url": "https://myugcvideo.in/contact.md",
+            "hash": "92759082c00f48bd5a6f5e981395001b1242e86b2c64a3f56a620659b17476d0",
+            "bytes": 2466,
+            "synced_at": "2026-11-30T08:09:35+01:00",
+            "source_hash": "3f7d04c89bbb1099c80db23d4386b388bc05ec17630c8cafb36d5ee56c9574b7"
+        },
+        "blogs": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "blogs.php",
+            "markdown_file": "markdown/pages/blogs.md",
+            "canonical_url": "https://myugcvideo.in/blogs.md",
+            "hash": "05e9ffa9fc82fa0fee0a869c124b806e79a70f57766c232854451e2c94607e37",
+            "bytes": 7043,
+            "synced_at": "2026-11-30T08:08:43+01:00",
+            "source_hash": "5583da1709dc806a735aa5fde52aada594c851a54cb54a144cde2336e6bc4e55"
+        },
+        "services/ai-ugc-video-creation-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ai-ugc-video-creation-company.html",
+            "markdown_file": "markdown/services/ai-ugc-video-creation-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ai-ugc-video-creation-company.md",
+            "hash": "6d6a33a98e62989faa2bd81e34c9a6726324d9d06b5fdf41f304c4f64a7c669f",
+            "bytes": 8790,
+            "synced_at": "2026-11-30T09:41:48+01:00",
+            "source_hash": "0830027a23eac0c9fefc8662976bf3c878de93238cb9c6058b41b1fbab2d7602"
+        },
+        "services/ugc-product-review-videos-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-product-review-videos-company.html",
+            "markdown_file": "markdown/services/ugc-product-review-videos-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-product-review-videos-company.md",
+            "hash": "0b1f3ea1903d2aec5993d56c2a3ada0aeca182251d74e623ee84e905611cde35",
+            "bytes": 9103,
+            "synced_at": "2026-11-30T09:41:48+01:00",
+            "source_hash": "477494ed3bfab59ac92845d8a49f8b029a683d40ca983ffc3cf1758268feb57c"
+        },
+        "services/ugc-product-video-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-product-video-company.html",
+            "markdown_file": "markdown/services/ugc-product-video-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-product-video-company.md",
+            "hash": "db296b8e55f47d35a33586796a17488f5e21143e5ff54ec8375f2ca5ea7c7e94",
+            "bytes": 8851,
+            "synced_at": "2026-11-30T09:41:48+01:00",
+            "source_hash": "c8c052ee3d0c4d1d6e190fb74adff3501796eec4dc06ef4ff2d1d7b84240d580"
+        },
+        "services/ugc-testimonial-videos-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-testimonial-videos-company.html",
+            "markdown_file": "markdown/services/ugc-testimonial-videos-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-testimonial-videos-company.md",
+            "hash": "5beaa0894deb9d143a3b5f6ee47ab584f1d9175549e4286e40fd563d262ed23f",
+            "bytes": 9160,
+            "synced_at": "2026-11-30T09:41:49+01:00",
+            "source_hash": "742c203caa6d8c894133ec70de1926d8d77b16f5d3dc4ddd16daa3b663ce32a1"
+        },
+        "services/ugc-unboxing-videos-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-unboxing-videos-company.html",
+            "markdown_file": "markdown/services/ugc-unboxing-videos-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-unboxing-videos-company.md",
+            "hash": "98b3a9803362dc48f9e23a9c1ee2438a93ce1675c935be4d64954bf0c183717b",
+            "bytes": 9088,
+            "synced_at": "2026-11-30T09:41:49+01:00",
+            "source_hash": "64cd59b1a7014dd20485f4700499131a9a1ff793ee3f546a95786c5ed2e1e1cc"
+        },
+        "services/ugc-video-ads-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-video-ads-company.html",
+            "markdown_file": "markdown/services/ugc-video-ads-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-video-ads-company.md",
+            "hash": "a9809cda2a1dfc4d5e15c14e625ff0e7a251c8a22d0ce615b48b473e30b16883",
+            "bytes": 9000,
+            "synced_at": "2026-11-30T09:41:48+01:00",
+            "source_hash": "e981af41637d9452937d0f8c99a9d4f675f32be22e58e1a080c634f5d52338c1"
+        },
+        "services/ugc-video-company-in-delhi": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-video-company-in-delhi.html",
+            "markdown_file": "markdown/services/ugc-video-company-in-delhi.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-video-company-in-delhi.md",
+            "hash": "c8df5103928b2b004500f10354aa9fc7c5eca409119c89dc2c63adcc0b8781c9",
+            "bytes": 9167,
+            "synced_at": "2026-11-30T09:41:49+01:00",
+            "source_hash": "aafe16bc58cf1edfa10d997494e4404ad27a5118b6bedd5c0a5fd579733dce55"
+        },
+        "services/ugc-video-creation-company": {
+            "status": "synced",
+            "action": "written",
+            "source_file": "services/ugc-video-creation-company.html",
+            "markdown_file": "markdown/services/ugc-video-creation-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-video-creation-company.md",
+            "hash": "a13988fd1b91da141fd2d0197eeed89c3f3e50c0e8f6b0ecfbf31155f605b47e",
+            "bytes": 8270,
+            "synced_at": "2026-12-01T07:00:44+01:00",
+            "source_hash": "29c4d41633515f5fd9b205953b32aba00fa48d4a32d552a013abaee682c813e9"
+        },
+        "services/ugc-video-editing-company": {
+            "status": "synced",
+            "action": "skipped_unchanged",
+            "source_file": "services/ugc-video-editing-company.html",
+            "markdown_file": "markdown/services/ugc-video-editing-company.md",
+            "canonical_url": "https://myugcvideo.in/services/ugc-video-editing-company.md",
+            "hash": "6f24b954d6814b19b5f388fc44cebe31b802d2d5dce4f496ff8469fd208607fa",
+            "bytes": 8337,
+            "synced_at": "2026-11-30T09:41:49+01:00",
+            "source_hash": "8d328b23c69a05167a54d13c53880cc89d33462b10bd3aa2344e3ad6ecea58c9"
+        }
+    },
+    "last_updated": "2026-12-01T07:01:21+01:00",
+    "reconciliation": {
+        "last_run": "2026-11-26T06:51:48+01:00",
+        "total_pages": 13,
+        "synced_pages": 13,
+        "updated": 0,
+        "unchanged": 13,
+        "errors": [],
+        "blog_posts": 10
+    }
+}

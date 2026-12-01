@@ -9,13 +9,13 @@ tags: ["creator marketing","Social Strategy","UGC video"]
 author: "MY UGC VIDEO Editorial Team"
 author_role: "UGC Creative Studio"
 published_at: "2026-10-27T08:00:00+01:00"
-updated_at: "2026-11-25T10:23:44+01:00"
-canonical_url: "https://myugcvideo.in/blog/ugc-instagram-strategy"
+updated_at: "2026-11-13T11:52:04+01:00"
+canonical_url: "https://myugcvideo.in/blog/ugc-instagram-tiktok-strategy"
 featured_image: "https://myugcvideo.in/images/blogs/blog-9.jpg"
 featured_image_alt: "Vertical mobile phone screen displaying mobile social media interface"
 reading_time: "8 Min Read"
 excerpt: "Cross-posting the identical vertical video across every social network is a recipe for algorithmic mediocrity. Here is how to engineer content tailored to the unique cultures of  Reels, and Shorts."
-meta_title: "UGC Content Strategy for Instagram and TikTok | MY UGC VIDEO"
+meta_title: "Platform-Native UGC Strategies for TikTok, Reels &amp; Shorts | MY UGC VIDEO"
 meta_description: "Master platform-specific vertical video strategy: algorithmic retention mechanics on TikTok, aesthetic dynamics on Instagram Reels, and search intent on YouTube Shorts."
 ---
 

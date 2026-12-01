@@ -1,26 +1,47 @@
----
-title: "UGC Product Video Agency in India | MY UGC VIDEO"
-description: "Looking for a UGC Product Video Agency in India? We create authentic creator-led product videos for your Shopify, Amazon and ads."
-canonical_url: "https://myugcvideo.in/services/ugc-product-video-company"
-page_type: "service"
-primary_keyword: "UGC product videos"
+# UGC Product Video Agency in India
 
----
+* Original page: https://myugcvideo.in/services/ugc-product-video-company
+* Page type: Product information
 
-_UGC Product Video_
+## Summary
+
+Looking for a UGC Product Video Agency in India? We create authentic creator-led product videos for your Shopify, Amazon and ads.
+
+## Content
+
+UGC Product Video
 
 # UGC Product Video
 
 Customers cannot touch your product through the screen, so they will zoom into the images and read the reviews. A UGC Product Video helps with this. A real creator will hold your product and demonstrate it so your customer can see the true size, texture and finish of your product.
 
 [Start a Project](https://myugcvideo.in/contact)
+
 Handpicked creators across India
+
 Scripted for ads
+
 Ad rights
 
----
+QUICK ENQUIRY
 
-_Overview_
+## Get a Creator Matched in 24h
+
+Tell us your brand & details. We'll send your custom creator shortlist.
+
+Name *
+
+Email *
+
+Phone Number *
+
++91
+
+Message (Optional)
+
+SEND ENQUIRY
+
+Overview
 
 ## Why People Trust Videos
 
@@ -38,9 +59,7 @@ Will it be thick or runny? Glossy or matte? A texture video will help answer thi
 
 We film with our creators at home using natural lighting. It doesn't need to be perfect!
 
----
-
-_What We Do_
+What We Do
 
 ## What's Included
 
@@ -62,9 +81,7 @@ Filmed on a shelf in the bathroom, kitchen counter or desk by the window.
 
 We'll remove any slow parts. Showing how fast it works, how it looks after use and how easy it is to use.
 
----
-
-_Why It Helps_
+Why It Helps
 
 ## Why Brands Request This
 
@@ -77,6 +94,7 @@ We won't bore you with large numbers but typically brands will say:
 As your customer can see the true size and colour they will be less surprised when the parcel arrives. This is very important for cash on delivery orders.
 
 Advantage 01
+
 02
 
 ### Improved Product Page
@@ -84,6 +102,7 @@ Advantage 01
 Add a UGC Product Video for Shopify to your listing and often your customers will stay on the page longer. Some will even convert.
 
 Advantage 02
+
 03
 
 ### Assuage Doubts
@@ -91,6 +110,7 @@ Advantage 02
 Are they complicated? Do they feel cheap? Customers will often ask themselves these questions. A great UGC Product Video will answer them before they open a new tab.
 
 Advantage 03
+
 04
 
 ### Reusable Footage
@@ -99,9 +119,7 @@ You'll have plenty of extra footage after one UGC Product Video shoot. Great for
 
 Advantage 04
 
----
-
-_Deliverables_
+Deliverables
 
 ## What You'll Receive
 
@@ -115,8 +133,8 @@ We'll send your files in the sizes required for the platforms.
 
 The video will fill the phone screen. Text will be away from the buttons.
 
-**Platform:**
-Instagram Reels, YouTube Shorts
+**Platform:** Instagram Reels, YouTube Shorts
+
 4:5
 
 ### Portrait
@@ -125,8 +143,8 @@ Instagram Reels, YouTube Shorts
 
 Slightly taller than square. Will take up more of the feed.
 
-**Platform:**
-Instagram Feed, Facebook Ads
+**Platform:** Instagram Feed, Facebook Ads
+
 1:1
 
 ### Square
@@ -135,8 +153,8 @@ Instagram Feed, Facebook Ads
 
 A safe option for carousels.
 
-**Platform:**
-Meta Carousels, Pinterest
+**Platform:** Meta Carousels, Pinterest
+
 16:9
 
 ### Landscape
@@ -145,20 +163,25 @@ Meta Carousels, Pinterest
 
 Wide cut. Great for your site and YouTube.
 
-**Platform:**
-YouTube, Landing Pages
+**Platform:** YouTube, Landing Pages
+
 Format
+
 MP4 (H.264 High Bitrate)
+
 Subtitles
+
 Burned in. SRT files provided.
+
 Variations
+
 Multiple hook cuts
+
 Rights
+
 Commercial digital rights
 
----
-
-_Video Styles_
+Video Styles
 
 ## 3 Styles We Create Most
 
@@ -170,28 +193,25 @@ Direct Response
 
 Your creator will show how they use the product, how much and how they apply. Perfect for customers who are new to your brand.
 
-Best For: New Customers
-15-30 seconds
+Best For: New Customers 15-30 seconds
+
 Demonstration
 
 ### Close Up Texture
 
 The camera will be close to the formula showing it being spread, absorbed or firm. Natural sound is kept. Perfect for demonstrating the product.
 
-Best For: Product Demonstration
-20-35 seconds
+Best For: Product Demonstration 20-35 seconds
+
 Social Proof
 
 ### First Impression
 
 Your creator will give an honest reaction to using the product for the first time. This is never scripted. Perfect for retargeting.
 
-Best For: Retargeting
-30-45 seconds
+Best For: Retargeting 30-45 seconds
 
----
-
-_Where Can I Use It?_
+Where Can I Use It?
 
 ## Use In Multiple Places
 
@@ -219,9 +239,7 @@ Vertical and horizontal cuts. Sized for Brand Store and marketplace. A UGC video
 
 Channel 04
 
----
-
-_How It Works_
+How It Works
 
 ## Our Production Process
 
@@ -263,9 +281,7 @@ We'll add labels, ingredient notes and quick tips.
 
 Your final files will be sent. Great for adding to your product page carousels and paid social.
 
----
-
-_Why Choose MY UGC VIDEO_
+Why Choose MY UGC VIDEO
 
 ## Why Choose MY UGC VIDEO
 
@@ -287,11 +303,9 @@ All videos come with ad rights for Meta, TikTok, YouTube and online stores.
 
 One project manager will manage the dates and follow up. Ensuring your launch doesn't get delayed.
 
----
+Related Services
 
-_Related Services_
-
-## Related Production *Services*
+## Related Production Services
 
 Explore other ways to create authentic, engaging video content for your brand.
 
@@ -301,65 +315,64 @@ Our Services
 
 Have your whole brand filmed by creators.
 
-[Find Out More →](https://myugcvideo.in/ugc-video-creation-company)
+[Find Out More →](https://myugcvideo.in/services/ugc-video-creation-company)
+
 Our Services
 
 ### UGC Video Ads
 
 Short vertical ads with a strong start and clear next step. Great for Meta, TikTok & YouTube.
 
-[Find Out More →](https://myugcvideo.in/ugc-video-ads-company)
+[Find Out More →](https://myugcvideo.in/services/ugc-video-ads-company)
+
 Our Services
 
 ### AI UGC Video Creation
 
 Try lots of hooks quickly with AI presenters and regional voiceovers.
 
-[Find Out More →](https://myugcvideo.in/ai-ugc-video-creation-company)
+[Find Out More →](https://myugcvideo.in/services/ai-ugc-video-creation-company)
 
----
+FAQs
 
-_FAQs_
+## Frequently Asked Questions
 
-## Frequently Asked *Questions*
-
-### Which products are best suited to UGC product videos?
+Which products are best suited to UGC product videos?
 
 Any products that your customers would want to see before purchasing. Beauty, Skincare, Kitchenware, Homeware & Clothing all do well as they have texture and finish.
 
-### Is this suitable for all products?
+Is this suitable for all products?
 
 No. If your product requires a long technical video or customers don't care about it looking nice up close then a creator video won't help much. We'll let you know before you pay.
 
-### Can we request certain features to be shown?
+Can we request certain features to be shown?
 
 Yes! We'll include these in your brief. They will be added to your script and shot list. You'll approve these.
 
-### Will we receive raw footage?
+Will we receive raw footage?
 
 Yes! We'll include this if requested. Just mention this in your brief.
 
-### Can we use these on our Shopify product page?
+Can we use these on our Shopify product page?
 
 Yes! They're regular MP4s so you can upload them.
 
-### How many samples should we send?
+How many samples should we send?
 
 Typically one per creator. If your product runs out whilst filming then send an extra.
 
-### How long will it take?
+How long will it take?
 
 Usually 7-12 working days from brief to final files. If samples arrive late or we have slow feedback this can be longer.
 
----
-
-_Start Production_
+Start Production
 
 ## Would You Like A UGC Product Video?
 
 Let us know what you sell and where it's listed and we'll send you some ideas for your product video.
 
-[Start A Project](https://myugcvideo.in/contact)
-[View All Services](https://myugcvideo.in/services)
+[Start A Project](https://myugcvideo.in/contact) [View All Services](https://myugcvideo.in/services)
 
----
+## Canonical URL
+
+https://myugcvideo.in/services/ugc-product-video-company

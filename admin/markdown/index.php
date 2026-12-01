@@ -236,7 +236,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'rebuild_all') {
         if (function_exists('runFullReconciliation')) {
             $res = runFullReconciliation(['force' => true]);
-            setFlash('success', "Rebuilt llms.txt ({$res['llms_count']} entries) and sitemap.xml ({$res['sitemap_count']} URLs). IndexNow and crawler endpoints updated.");
+            if (!empty($res['success'])) {
+                $llmsCount = (int)($res['stats']['total_entries'] ?? $res['llms_count'] ?? 0);
+                $sitemapCount = (int)($res['stats']['sitemap_url_count'] ?? $res['sitemap_count'] ?? 0);
+                setFlash('success', "Rebuilt llms.txt ({$llmsCount} entries) and sitemap.xml ({$sitemapCount} URLs). IndexNow and crawler endpoints updated.");
+            } else {
+                setFlash('error', 'Rebuild failed: ' . ($res['error'] ?? 'Unknown error'));
+            }
         } else {
             setFlash('error', 'Synchronization handler unavailable.');
         }
@@ -307,8 +313,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $newTitle = trim($hMatch[1]);
             }
 
+            // Strip duplicated leading H1 / blockquote excerpt and convert Markdown to HTML before storing in blog_posts.content
+            $htmlBody = $body;
+            if (!preg_match('/^\s*<(?:p|h[1-6]|div|ul|ol|blockquote)\b/i', $htmlBody)) {
+                $htmlBody = preg_replace('/^\s*#\s+[^\n]+\n*/', '', $htmlBody, 1);
+                $htmlBody = preg_replace('/^\s*>\s+[^\n]+\n*/', '', $htmlBody, 1);
+                if (function_exists('markdownToHtml')) {
+                    $htmlBody = markdownToHtml(trim($htmlBody));
+                }
+            }
+
             $updateFields = ["content = :content", "updated_at = NOW()"];
-            $params = [':content' => $body, ':id' => $postId];
+            $params = [':content' => $htmlBody, ':id' => $postId];
 
             if (!empty($newTitle)) {
                 $updateFields[] = "title = :title";
@@ -339,7 +355,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $title = trim($_POST['title'] ?? '');
         $initialContent = trim($_POST['content'] ?? '');
 
-        if (!in_array($cat, ['blogs', 'pages', 'other', 'llm', 'schemas'])) {
+        if (!in_array($cat, ['blogs', 'pages', 'services', 'other', 'llm', 'schemas'])) {
             $cat = 'other';
         }
 
@@ -408,7 +424,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'upload_file') {
         $cat = trim($_POST['category'] ?? 'other');
-        if (!in_array($cat, ['pages', 'other', 'blogs', 'schemas'])) {
+        if (!in_array($cat, ['pages', 'services', 'other', 'blogs', 'schemas'])) {
             $cat = 'other';
         }
 
@@ -794,11 +810,12 @@ include CMS_ROOT . '/admin/includes/header.php';
       <strong style="color: var(--text-white);">sitemap.xml:</strong> <?= (int)($syncStatus['sitemap_url_count'] ?? 0) ?> URLs
     </span>
     <span style="color: var(--text-muted);">
-      <strong style="color: var(--text-white);">IndexNow:</strong> <?= !empty($syncStatus['indexnow_key']) ? 'Configured' : 'Ready' ?>
+      <strong style="color: var(--text-white);">IndexNow:</strong> <?= (!empty($syncStatus['indexnow']['success']) || !empty($syncStatus['indexnow_key'])) ? 'Configured' : 'Ready' ?>
     </span>
   </div>
   <div style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">
-    Last Reconciled: <?= !empty($syncStatus['last_reconciliation']) ? date('M j, Y H:i', strtotime($syncStatus['last_reconciliation'])) : 'Active' ?>
+    <?php $lastReconcileTs = $syncStatus['last_reconciliation_time'] ?? $syncStatus['last_reconciliation'] ?? null; ?>
+    Last Reconciled: <?= !empty($lastReconcileTs) ? date('M j, Y H:i', strtotime($lastReconcileTs)) : 'Active' ?>
   </div>
 </div>
 <?php endif; ?>
@@ -1124,13 +1141,14 @@ include CMS_ROOT . '/admin/includes/header.php';
     </div>
     <div style="background: #00120f; border: 1px solid var(--border-sage-subtle); border-radius: var(--radius-xs); padding: 0.85rem 1rem;">
       <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Blog Articles Synced</div>
-      <div style="font-size: 1.5rem; font-weight: 700; color: var(--text-white); font-family: var(--font-mono); margin-top: 0.2rem;"><?= (int)($websiteAuditLog['blogs_count'] ?? 0) ?></div>
+      <div style="font-size: 1.5rem; font-weight: 700; color: var(--text-white); font-family: var(--font-mono); margin-top: 0.2rem;"><?= (int)($websiteAuditLog['reconciliation']['blog_posts'] ?? $websiteAuditLog['blogs_count'] ?? $catCounts['blogs'] ?? 0) ?></div>
       <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.2rem;">Published posts in markdown/blogs/</div>
     </div>
     <div style="background: #00120f; border: 1px solid var(--border-sage-subtle); border-radius: var(--radius-xs); padding: 0.85rem 1rem;">
       <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Last Auto-Sync</div>
       <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-white); font-family: var(--font-mono); margin-top: 0.45rem;">
-        <?= !empty($websiteAuditLog['last_reconciliation']) ? date('M j, Y H:i:s', strtotime($websiteAuditLog['last_reconciliation'])) : 'Active' ?>
+        <?php $lastAutoSyncTs = $websiteAuditLog['reconciliation']['last_run'] ?? $websiteAuditLog['last_reconciliation'] ?? $websiteAuditLog['last_updated'] ?? null; ?>
+        <?= !empty($lastAutoSyncTs) ? date('M j, Y H:i:s', strtotime($lastAutoSyncTs)) : 'Active' ?>
       </div>
       <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.2rem;">Atomic hash-verified</div>
     </div>
@@ -1156,7 +1174,7 @@ include CMS_ROOT . '/admin/includes/header.php';
           $mdAbs = CMS_ROOT . '/' . $mdRel;
           $mdExists = !empty($mdRel) && file_exists($mdAbs);
           $audit = $websiteAuditLog['pages'][$pKey] ?? null;
-          $syncedTime = $audit['last_synced'] ?? ($mdExists ? date('Y-m-d H:i:s', filemtime($mdAbs)) : null);
+          $syncedTime = $audit['synced_at'] ?? $audit['last_synced'] ?? ($mdExists ? date('Y-m-d H:i:s', filemtime($mdAbs)) : null);
           $isSynced = $mdExists && (!empty($audit['status']) ? $audit['status'] !== 'error' : true);
           $hasError = !empty($audit['status']) && $audit['status'] === 'error';
           $editorFileKey = str_replace('markdown/', '', $mdRel);
