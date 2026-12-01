@@ -28,8 +28,8 @@
             "canonical_url": "https://myugcvideo.in/services.md",
             "hash": "3059df1b13b3e254e174385a1d3607e0996ca0d7c3a09b955cf06a12a8d06922",
             "bytes": 9604,
-            "synced_at": "2026-12-01T07:33:43+01:00",
-            "source_hash": "e44b6b73a815b0c2836bfdda2dab64ccb7daa7ccbf6ca940f260e279d5c457ff",
+            "synced_at": "2026-12-01T09:41:53+01:00",
+            "source_hash": "ac7a9d1f85523e8da443015952e1b3b88f38a0d8045dc5b043459c5461da1c44",
             "format": "curated_v2",
             "content_hash": "e3f7baec0bc8f3c2567a90fa496edc741aaf98461454461825e28ac2c10713e5",
             "managed_headings": [
@@ -81,10 +81,10 @@
             "source_file": "services/ai-ugc-video-creation-company.html",
             "markdown_file": "markdown/services/ai-ugc-video-creation-company.md",
             "canonical_url": "https://myugcvideo.in/services/ai-ugc-video-creation-company.md",
-            "hash": "8b1926da9795fda690606184665bcd19edc2b7ea1ab220a54b4a5969b81d3024",
-            "bytes": 8829,
-            "synced_at": "2026-12-01T07:33:43+01:00",
-            "source_hash": "41d720de743894be0bf3c619981e97fdbd48272c9c609dce89b79957979b0580",
+            "hash": "c672276a1c0b74037facc8181352e9842f58a1653e6387a14e3ad857715047db",
+            "bytes": 8955,
+            "synced_at": "2026-12-01T09:49:39+01:00",
+            "source_hash": "f255ad1a07a29cc602ae7f6a32a33a60466515b0973e4d806062d20e6ff21d83",
             "format": "curated_v2",
             "content_hash": "3e93e9a800cb522a8008330985c58660ae175cac26b6725853eb8b82ebddbc06",
             "managed_headings": [
@@ -218,8 +218,8 @@
             "canonical_url": "https://myugcvideo.in/services/ugc-video-ads-company.md",
             "hash": "7ad7cc671ab9e80482c3ae8ae175a9472584d9ff62e0e59fabc7da3b4ae346d4",
             "bytes": 9805,
-            "synced_at": "2026-12-01T07:33:43+01:00",
-            "source_hash": "a9c353a32d552c20c81b324cac9868cebf7f21f63e36938ff2846a41f1cdda1d",
+            "synced_at": "2026-12-01T10:00:03+01:00",
+            "source_hash": "7c889946f6f7ce6e9bb34d11c587a547314017ebb1f4726f937a96b56774bc5d",
             "format": "curated_v2",
             "content_hash": "a41859de9630fc1f7657a0bbc739816701b5003c094d965777a982218a43c5a0",
             "managed_headings": [
@@ -272,8 +272,8 @@
             "canonical_url": "https://myugcvideo.in/services/ugc-video-creation-company.md",
             "hash": "31e1aeb09ae1de97376f2aee1caa075ec506ef7a5c27c0a4e1708a7531b8329b",
             "bytes": 8514,
-            "synced_at": "2026-12-01T07:33:43+01:00",
-            "source_hash": "29c4d41633515f5fd9b205953b32aba00fa48d4a32d552a013abaee682c813e9",
+            "synced_at": "2026-12-01T10:01:59+01:00",
+            "source_hash": "5c6a87163e301adcfef32425ae937836eee4b65d4ef5a29459606961b0e86df7",
             "format": "curated_v2",
             "content_hash": "6468a7d24efa0527d29ba2abb5cc1d5e6da8ad5632283eed91d0b3bf1dc5b348",
             "managed_headings": [
@@ -319,7 +319,7 @@
             ]
         }
     },
-    "last_updated": "2026-12-01T07:33:44+01:00",
+    "last_updated": "2026-12-01T10:01:59+01:00",
     "reconciliation": {
         "last_run": "2026-12-01T07:33:44+01:00",
         "total_pages": 13,
