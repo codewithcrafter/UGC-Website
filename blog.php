@@ -67,6 +67,25 @@ $featuredImgUrl = !empty($post['featured_image'])
 $ogImage = !empty($post['og_image']) ? $post['og_image'] : $featuredImgUrl;
 $ogType = 'article';
 
+// Open Graph Article metadata (only for published Single Blog pages; never expose drafts)
+$articleAuthor = '';
+$articleTags = [];
+if (($post['status'] ?? '') === 'published') {
+    $articleAuthor = trim((string)($post['author_name'] ?? ''));
+    if (!empty($postTags) && is_array($postTags)) {
+        $seenTagKeys = [];
+        foreach ($postTags as $tRow) {
+            $tName = trim((string)($tRow['name'] ?? ''));
+            if ($tName === '') continue;
+            $tKey = mb_strtolower($tName, 'UTF-8');
+            if (!isset($seenTagKeys[$tKey])) {
+                $seenTagKeys[$tKey] = true;
+                $articleTags[] = $tName;
+            }
+        }
+    }
+}
+
 // Author initials
 $authorInitials = 'MU';
 $nameParts = explode(' ', trim($post['author_name']));

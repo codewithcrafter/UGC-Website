@@ -18,6 +18,8 @@ $robotsDirective = $robotsDirective ?? 'index, follow, max-image-preview:large, 
 $googlebotNotranslate = $googlebotNotranslate ?? false;
 $ogImage = $ogImage ?? ($canonicalBase . '/images/blogs/blog-1.jpg');
 $ogType = $ogType ?? 'website';
+$articleAuthor = $articleAuthor ?? '';
+$articleTags = $articleTags ?? [];
 $structuredData = $structuredData ?? null;
 ?>
 <!DOCTYPE html>
@@ -43,6 +45,16 @@ $structuredData = $structuredData ?? null;
   <meta property="og:title" content="<?= e($pageTitle) ?>">
   <meta property="og:description" content="<?= e($metaDescription) ?>">
   <meta property="og:image" content="<?= e($ogImage) ?>">
+  <?php if ($ogType === 'article'): ?>
+    <?php if (!empty($articleAuthor)): ?>
+  <meta property="article:author" content="<?= e($articleAuthor) ?>">
+    <?php endif; ?>
+    <?php foreach ($articleTags as $aTag): ?>
+      <?php if (trim((string)$aTag) !== ''): ?>
+  <meta property="article:tag" content="<?= e(trim((string)$aTag)) ?>">
+      <?php endif; ?>
+    <?php endforeach; ?>
+  <?php endif; ?>
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image">

@@ -9,7 +9,7 @@ tags: ["Branding","creator marketing","UGC video"]
 author: "The MY UGC VIDEO Editorial Team"
 author_role: "UGC Creative Studio"
 published_at: "2026-10-28T12:00:00+01:00"
-updated_at: "2026-11-17T13:38:32+01:00"
+updated_at: "2026-12-04T13:51:21+01:00"
 canonical_url: "https://myugcvideo.in/blog/brand-identity-through-content"
 featured_image: "https://myugcvideo.in/uploads/blogs/blog_20261113_064646_52d3326bf83e.png"
 featured_image_alt: "Brand moodboard with aesthetic typography swatches and neutral linen textures"

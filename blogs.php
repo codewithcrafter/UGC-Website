@@ -82,18 +82,21 @@ if (function_exists('renderDynamicPageSchemas')) {
 }
 
 if (empty($structuredData)) {
-    $structuredData = [
-    "@context" => "https://schema.org",
-    "@graph" => [
-        [
+    $fallbackOrg = function_exists('getCentralizedOrganizationSchema')
+        ? getCentralizedOrganizationSchema()
+        : [
             "@type" => "Organization",
             "@id" => rtrim($canonicalBase, '/') . "/#organization",
             "name" => "MY UGC VIDEO",
-            "url" => rtrim($canonicalBase, '/'),
-            "image" => rtrim($canonicalBase, '/') . "/images/hero/hero-ugc-production.jpg",
-            "description" => "Premier performance-driven UGC video production studio and creator network connecting brands with authentic creator-led video content.",
+            "url" => rtrim($canonicalBase, '/') . "/",
+            "description" => "MY UGC VIDEO is a UGC video production agency helping brands create creator-led video ads, product videos, testimonials, unboxing videos, AI UGC content, and social media video content.",
             "email" => "hello@myugcvideo.in"
-        ],
+        ];
+    unset($fallbackOrg['@context']);
+    $structuredData = [
+    "@context" => "https://schema.org",
+    "@graph" => [
+        $fallbackOrg,
         [
             "@type" => "BreadcrumbList",
             "@id" => $canonicalUrl . "#breadcrumb",

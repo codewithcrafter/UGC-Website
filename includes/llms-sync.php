@@ -1679,6 +1679,17 @@ function syncLlmsTxt(): array {
             throw new RuntimeException("Generated LLM documentation is empty or incomplete.");
         }
 
+        // Enforce UTF-8 without BOM before comparing or writing llms.txt
+        if (strncmp($docContent, "\xEF\xBB\xBF", 3) === 0) {
+            $docContent = substr($docContent, 3);
+        }
+        if (!mb_check_encoding($docContent, 'UTF-8')) {
+            $docContent = mb_convert_encoding($docContent, 'UTF-8', 'Windows-1252, ISO-8859-1');
+        }
+        if (!mb_check_encoding($docContent, 'UTF-8')) {
+            throw new RuntimeException("Generated LLM documentation is not valid UTF-8.");
+        }
+
         $existingContent = file_exists($targetFile) ? @file_get_contents($targetFile) : false;
         $changed = ($existingContent === false || str_replace("\r\n", "\n", $existingContent) !== $docContent);
 

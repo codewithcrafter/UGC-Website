@@ -374,18 +374,19 @@ function generateBlogSchema(array $post, array $faqs = []): array {
 
     $metaDescription = !empty($post['meta_description']) ? $post['meta_description'] : ($post['excerpt'] ?? '');
 
-    // Canonical Organization
-    $organization = [
-        "@type" => "Organization",
-        "@id"   => $baseUrl . "/#organization",
-        "name"  => "MY UGC VIDEO",
-        "url"   => $baseUrl . "/",
-        "logo"  => [
-            "@type" => "ImageObject",
-            "url"   => $baseUrl . "/images/hero/hero-creator.jpg"
-        ],
-        "description" => "Premier performance-driven UGC video production, creator management and content marketing studio."
-    ];
+    // Canonical Organization (pulled from central published Organization schema when available)
+    if (function_exists('getCentralizedOrganizationSchema')) {
+        $organization = getCentralizedOrganizationSchema();
+        unset($organization['@context']);
+    } else {
+        $organization = [
+            "@type" => "Organization",
+            "@id"   => $baseUrl . "/#organization",
+            "name"  => "MY UGC VIDEO",
+            "url"   => $baseUrl . "/",
+            "description" => "MY UGC VIDEO is a UGC video production agency helping brands create creator-led video ads, product videos, testimonials, unboxing videos, AI UGC content, and social media video content."
+        ];
+    }
 
     // BreadcrumbList (Home -> Blogs -> Article)
     $breadcrumbItems = [
@@ -415,28 +416,36 @@ function generateBlogSchema(array $post, array $faqs = []): array {
         "itemListElement" => $breadcrumbItems
     ];
 
-    // BlogPosting
-    $blogPosting = [
-        "@type"            => "BlogPosting",
-        "@id"              => $canonicalUrl . "#article",
-        "isPartOf"         => [
-            "@type" => "WebSite",
-            "@id"   => $baseUrl . "/#website",
-            "name"  => "MY UGC VIDEO",
-            "url"   => $baseUrl . "/"
-        ],
-        "headline"         => $post['title'] ?? '',
-        "description"      => $metaDescription,
-        "image"            => $featuredImgUrl,
-        "datePublished"    => !empty($post['published_at']) ? date('c', strtotime($post['published_at'])) : date('c'),
-        "dateModified"     => !empty($post['updated_at']) ? date('c', strtotime($post['updated_at'])) : (!empty($post['published_at']) ? date('c', strtotime($post['published_at'])) : date('c')),
-        "mainEntityOfPage" => $canonicalUrl,
-        "author"           => [
-            "@type"    => "Person",
-            "name"     => $post['author_name'] ?? 'MY UGC VIDEO Editorial Team',
-            "jobTitle" => $post['author_role'] ?? 'UGC Creative Studio'
-        ]
-    ];
+    // BlogPosting (unified approved structure without dateModified, publisher, or author.jobTitle)
+    if (function_exists('buildApprovedSingleBlogPostingSchema') && !empty($post['slug'])) {
+        $blogPosting = buildApprovedSingleBlogPostingSchema($post['slug'], $post);
+        if ($blogPosting) {
+            unset($blogPosting['@context']);
+        }
+    }
+    if (empty($blogPosting)) {
+        $blogPosting = [
+            "@type"            => "BlogPosting",
+            "@id"              => $canonicalUrl . "#article",
+            "mainEntityOfPage" => [
+                "@type" => "WebPage",
+                "@id"   => $canonicalUrl
+            ],
+            "headline"         => $post['title'] ?? '',
+            "description"      => $metaDescription,
+            "url"              => $canonicalUrl,
+            "inLanguage"       => "en-IN",
+        ];
+        if (!empty(trim((string)($post['author_name'] ?? '')))) {
+            $blogPosting['author'] = ['@type' => 'Person', 'name' => trim((string)$post['author_name'])];
+        }
+        if (!empty($post['published_at'])) {
+            $blogPosting['datePublished'] = date('c', strtotime($post['published_at']));
+        }
+        if (!empty($post['featured_image'])) {
+            $blogPosting['image'] = $featuredImgUrl;
+        }
+    }
 
     $graph = [$organization, $breadcrumbList, $blogPosting];
 
@@ -1136,32 +1145,30 @@ function generateBlogPostSchema(array $post, array $tags = []): array {
         ? trim($post['meta_description']) 
         : (!empty($post['excerpt']) ? trim($post['excerpt']) : trim($post['title']));
 
-    $authorName = !empty($post['author_name']) ? trim($post['author_name']) : 'MY UGC VIDEO Editorial Team';
-    $authorObj = [
-        '@type' => 'Person',
-        'name'  => $authorName
-    ];
-    if (!empty($post['author_role'])) {
-        $authorObj['jobTitle'] = trim($post['author_role']);
-    }
-
-    $datePub = !empty($post['published_at']) ? date('c', strtotime($post['published_at'])) : date('c');
-    $dateMod = !empty($post['updated_at']) ? date('c', strtotime($post['updated_at'])) : $datePub;
-
     $schema = [
         '@context'         => 'https://schema.org',
         '@type'            => 'BlogPosting',
-        'headline'         => trim($post['title']),
-        'description'      => $desc,
+        '@id'              => $canonicalUrl . '#article',
         'mainEntityOfPage' => [
             '@type' => 'WebPage',
             '@id'   => $canonicalUrl
         ],
+        'headline'         => trim($post['title']),
+        'description'      => $desc,
         'url'              => $canonicalUrl,
-        'author'           => $authorObj,
-        'datePublished'    => $datePub,
-        'dateModified'     => $dateMod
+        'inLanguage'       => 'en-IN',
     ];
+
+    if (!empty(trim((string)($post['author_name'] ?? '')))) {
+        $schema['author'] = [
+            '@type' => 'Person',
+            'name'  => trim((string)$post['author_name'])
+        ];
+    }
+
+    if (!empty($post['published_at'])) {
+        $schema['datePublished'] = date('c', strtotime($post['published_at']));
+    }
 
     if (!empty($post['featured_image'])) {
         $imgUrl = str_starts_with($post['featured_image'], 'http')

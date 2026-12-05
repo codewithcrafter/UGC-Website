@@ -54,7 +54,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/',
             'canonical' => $homeUrl,
             'group' => 'core',
-            'schemas' => ['Organization', 'WebPage', 'VideoObject'],
+            'schemas' => ['Organization', 'WebPage', 'ProfessionalService'],
             'description' => 'Primary brand landing page showcasing UGC video production services and creator showreel.'
         ],
         'about' => [
@@ -63,7 +63,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/about',
             'canonical' => $canonicalBase . '/about',
             'group' => 'core',
-            'schemas' => ['AboutPage', 'WebPage', 'Organization', 'BreadcrumbList'],
+            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList'],
             'description' => 'Brand background, creator network mission, and agency philosophy.'
         ],
         'contact' => [
@@ -72,7 +72,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/contact',
             'canonical' => $canonicalBase . '/contact',
             'group' => 'core',
-            'schemas' => ['WebPage', 'Organization', 'BreadcrumbList'],
+            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList'],
             'description' => 'Project inquiry form, corporate contact channels, and agency inquiries.'
         ],
         // The 9 Approved Service Pages
@@ -164,7 +164,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/blogs',
             'canonical' => $canonicalBase . '/blogs',
             'group' => 'blogs',
-            'schemas' => ['BreadcrumbList', 'WebPage'],
+            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList', 'CollectionPage'],
             'description' => 'The Creator Journal — editorial hub for performance UGC insights, research, and strategies.'
         ],
         // Services Directory
@@ -174,7 +174,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/services',
             'canonical' => $canonicalBase . '/services',
             'group' => 'services',
-            'schemas' => ['Organization', 'BreadcrumbList', 'FAQPage', 'WebPage'],
+            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage'],
             'description' => 'Central services directory index page showcasing the entire agency service catalog.'
         ]
     ];
@@ -188,7 +188,7 @@ function getPublishedBlogsForManager(): array {
         "SELECT p.id, p.title, p.slug, p.published_at, p.updated_at, c.name AS category_name
          FROM blog_posts p
          LEFT JOIN categories c ON p.category_id = c.id
-         WHERE p.status = 'published' AND p.published_at <= NOW()
+         WHERE p.status = 'published' AND (p.published_at IS NULL OR p.published_at <= NOW())
          ORDER BY p.published_at DESC, p.id DESC"
     );
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -205,8 +205,8 @@ function getPublishedBlogsForManager(): array {
             'group' => 'blogs',
             'published_at' => $r['published_at'],
             'category' => $r['category_name'] ?: 'Editorial',
-            'schemas' => ['Organization', 'BreadcrumbList', 'BlogPosting'],
-            'description' => 'Individual published blog article with dedicated Organization, Breadcrumbs, and BlogPosting schemas.'
+            'schemas' => ['Organization', 'BreadcrumbList', 'BlogPosting', 'FAQPage'],
+            'description' => 'Individual published blog article with Organization, BreadcrumbList, BlogPosting (#article with nested WebPage), and optional FAQPage schemas.'
         ];
     }
     return $blogs;
@@ -417,7 +417,7 @@ function getStarterSchemaTemplate(string $type, string $pageTitle, string $canon
     }
 }
 
-// Fetch cards for the REQUIRED schemas of a page
+// Fetch cards for the APPROVED schemas of a page (Required + Optional)
 function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
     $db = getDb();
     $stmt = $db->prepare("SELECT * FROM page_schemas WHERE page_key = :pk");
@@ -427,8 +427,32 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
         $existing[$row['schema_type']] = $row;
     }
 
+    $isSingleBlog = str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing';
+    $blogFaqs = [];
+    $blogUpdatedAt = null;
+    $blogPostRow = null;
+    if ($isSingleBlog) {
+        try {
+            $bStmt = $db->prepare("SELECT title, slug, excerpt, meta_description, faqs_json, updated_at, published_at, status FROM blog_posts WHERE slug = :slug LIMIT 1");
+            $bStmt->execute([':slug' => substr($pageKey, 5)]);
+            $bRow = $bStmt->fetch(PDO::FETCH_ASSOC);
+            if ($bRow) {
+                $blogPostRow = $bRow;
+                $blogUpdatedAt = $bRow['updated_at'] ?: ($bRow['published_at'] ?: null);
+                $rawFaqs = $bRow['faqs_json'] ?? '';
+                $decFaqs = is_string($rawFaqs) && $rawFaqs !== '' ? json_decode($rawFaqs, true) : [];
+                if (is_array($decFaqs)) {
+                    $blogFaqs = array_values(array_filter($decFaqs, fn($f) => !empty(trim($f['question'] ?? '')) && !empty(trim($f['answer'] ?? ''))));
+                }
+            }
+        } catch (Throwable $e) {}
+    }
+
     $cards = [];
     foreach ($requiredTypes as $type) {
+        $isOptional = ($isSingleBlog && $type === 'FAQPage') || ($type === 'Review');
+        $requirement = $isOptional ? 'optional' : 'required';
+
         if (isset($existing[$type])) {
             $r = $existing[$type];
             $jsonValid = true;
@@ -437,6 +461,48 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
             if ($decoded === null) {
                 $jsonValid = false;
                 $jsonError = json_last_error_msg();
+            }
+
+            // Never treat empty FAQPage on Single Blog as Active
+            if ($isSingleBlog && $type === 'FAQPage' && empty($decoded['mainEntity'])) {
+                $cards[$type] = [
+                    'type' => $type,
+                    'requirement' => 'optional',
+                    'status' => 'optional_not_generated',
+                    'publish_status' => 'none',
+                    'id' => null,
+                    'schema_name' => 'FAQPage Schema',
+                    'schema_data' => '',
+                    'json_valid' => false,
+                    'json_error' => '',
+                    'preview_snippet' => '',
+                    'updated_at' => null,
+                    'note' => 'No valid FAQ source content exists for this article. Empty FAQPage JSON-LD is not generated.'
+                ];
+                continue;
+            }
+
+            // Normalize central Organization references in non-Organization card previews
+            if ($type !== 'Organization' && is_array($decoded) && function_exists('normalizeCentralOrgReferencesInPayload')) {
+                $decoded = normalizeCentralOrgReferencesInPayload($decoded);
+                $r['schema_data'] = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+
+            // Align Single Blog BlogPosting card preview with unified frontend output if DB row is legacy
+            if ($isSingleBlog && $type === 'BlogPosting' && function_exists('buildApprovedSingleBlogPostingSchema')) {
+                $isApprovedRow = is_array($decoded)
+                    && is_array($decoded['mainEntityOfPage'] ?? null)
+                    && ($decoded['mainEntityOfPage']['@type'] ?? '') === 'WebPage'
+                    && ($decoded['inLanguage'] ?? '') === 'en-IN';
+                if (!$isApprovedRow) {
+                    $unifiedBp = buildApprovedSingleBlogPostingSchema(substr($pageKey, 5));
+                    if ($unifiedBp) {
+                        $decoded = $unifiedBp;
+                        $r['schema_data'] = json_encode($unifiedBp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                        $jsonValid = true;
+                        $jsonError = '';
+                    }
+                }
             }
 
             // Extract key preview values
@@ -459,7 +525,9 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
 
             $cards[$type] = [
                 'type' => $type,
+                'requirement' => $requirement,
                 'status' => 'present',
+                'is_override' => ($isSingleBlog && $type === 'WebPage'),
                 'publish_status' => $r['status'],
                 'id' => (int)$r['id'],
                 'schema_name' => $r['schema_name'],
@@ -470,6 +538,166 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
                 'updated_at' => $r['updated_at']
             ];
         } else {
+            // Dynamic runtime schema check for Services ItemList, Single Blog WebPage, or Single Blog Optional FAQPage
+            if ($pageKey === 'services' && $type === 'ItemList' && function_exists('buildServicesListingItemListSchema')) {
+                $dyn = buildServicesListingItemListSchema();
+                if ($dyn) {
+                    $dynJson = json_encode($dyn, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    $cards[$type] = [
+                        'type' => $type,
+                        'requirement' => 'required',
+                        'status' => 'present',
+                        'is_dynamic' => true,
+                        'publish_status' => 'published',
+                        'id' => null,
+                        'schema_name' => 'Services ItemList (Dynamic)',
+                        'schema_data' => $dynJson,
+                        'json_valid' => true,
+                        'json_error' => '',
+                        'preview_snippet' => '@type: ItemList | items: ' . count($dyn['itemListElement'] ?? []) . ' services',
+                        'updated_at' => null
+                    ];
+                    continue;
+                }
+            }
+
+            if ($isSingleBlog && $type === 'Organization' && $blogPostRow && ($blogPostRow['status'] ?? '') === 'published' && function_exists('getCentralizedOrganizationSchema')) {
+                $dynOrg = getCentralizedOrganizationSchema();
+                $dynJson = json_encode($dynOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $cards[$type] = [
+                    'type' => $type,
+                    'requirement' => 'required',
+                    'status' => 'present',
+                    'is_dynamic' => true,
+                    'publish_status' => 'published',
+                    'id' => null,
+                    'schema_name' => 'Global Organization (Auto)',
+                    'schema_data' => $dynJson,
+                    'json_valid' => true,
+                    'json_error' => '',
+                    'preview_snippet' => '@type: Organization | name: ' . ($dynOrg['name'] ?? '') . ' | @id: ' . ($dynOrg['@id'] ?? ''),
+                    'updated_at' => $blogUpdatedAt
+                ];
+                continue;
+            }
+
+            if ($isSingleBlog && $type === 'BreadcrumbList' && $blogPostRow && ($blogPostRow['status'] ?? '') === 'published') {
+                $base = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
+                $bUrl = $base . '/blog/' . $blogPostRow['slug'];
+                $dynBc = [
+                    '@context' => 'https://schema.org',
+                    '@type' => 'BreadcrumbList',
+                    '@id' => $bUrl . '#breadcrumb',
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $base . '/'],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blogs', 'item' => $base . '/blogs'],
+                        ['@type' => 'ListItem', 'position' => 3, 'name' => (string)$blogPostRow['title'], 'item' => $bUrl],
+                    ],
+                ];
+                $cards[$type] = [
+                    'type' => $type,
+                    'requirement' => 'required',
+                    'status' => 'present',
+                    'is_dynamic' => true,
+                    'publish_status' => 'published',
+                    'id' => null,
+                    'schema_name' => 'Blog BreadcrumbList (Auto)',
+                    'schema_data' => json_encode($dynBc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    'json_valid' => true,
+                    'json_error' => '',
+                    'preview_snippet' => '@type: BreadcrumbList | items: 3 crumbs | @id: ' . $bUrl . '#breadcrumb',
+                    'updated_at' => $blogUpdatedAt
+                ];
+                continue;
+            }
+
+            if ($isSingleBlog && $type === 'BlogPosting' && $blogPostRow && ($blogPostRow['status'] ?? '') === 'published' && function_exists('buildApprovedSingleBlogPostingSchema')) {
+                $dynBp = buildApprovedSingleBlogPostingSchema(substr($pageKey, 5));
+                if ($dynBp) {
+                    $cards[$type] = [
+                        'type' => $type,
+                        'requirement' => 'required',
+                        'status' => 'present',
+                        'is_dynamic' => true,
+                        'publish_status' => 'published',
+                        'id' => null,
+                        'schema_name' => 'BlogPosting Schema (Auto)',
+                        'schema_data' => json_encode($dynBp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                        'json_valid' => true,
+                        'json_error' => '',
+                        'preview_snippet' => '@type: BlogPosting | headline: ' . ($dynBp['headline'] ?? '') . ' | @id: ' . ($dynBp['@id'] ?? ''),
+                        'updated_at' => $blogUpdatedAt
+                    ];
+                    continue;
+                }
+            }
+
+            if ($isSingleBlog && $type === 'WebPage' && function_exists('buildBlogDetailWebPageSchema')) {
+                $dynWp = buildBlogDetailWebPageSchema(substr($pageKey, 5));
+                if ($dynWp) {
+                    $dynJson = json_encode($dynWp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    $cards[$type] = [
+                        'type' => $type,
+                        'requirement' => 'required',
+                        'status' => 'present',
+                        'is_dynamic' => true,
+                        'publish_status' => 'published',
+                        'id' => null,
+                        'schema_name' => 'Blog WebPage (Dynamic)',
+                        'schema_data' => $dynJson,
+                        'json_valid' => true,
+                        'json_error' => '',
+                        'preview_snippet' => '@type: BlogPosting (mainEntityOfPage: WebPage) | headline: ' . ($dynWp['headline'] ?? '') . ' | url: ' . ($dynWp['url'] ?? '') . ' | articleSection: ' . ($dynWp['articleSection'] ?? ''),
+                        'updated_at' => $blogUpdatedAt
+                    ];
+                    continue;
+                }
+            }
+
+            if ($isSingleBlog && $type === 'FAQPage') {
+                if (!empty($blogFaqs)) {
+                    $faqSchema = [
+                        '@context' => 'https://schema.org',
+                        '@type' => 'FAQPage',
+                        'mainEntity' => array_map(fn($f) => [
+                            '@type' => 'Question',
+                            'name' => trim($f['question']),
+                            'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim($f['answer'])]
+                        ], $blogFaqs)
+                    ];
+                    $cards[$type] = [
+                        'type' => $type,
+                        'requirement' => 'optional',
+                        'status' => 'present',
+                        'is_dynamic' => true,
+                        'publish_status' => 'published',
+                        'id' => null,
+                        'schema_name' => 'FAQPage Schema (From Article FAQs)',
+                        'schema_data' => json_encode($faqSchema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                        'json_valid' => true,
+                        'json_error' => '',
+                        'preview_snippet' => '@type: FAQPage | FAQs: ' . count($blogFaqs) . ' questions',
+                        'updated_at' => null
+                    ];
+                } else {
+                    $cards[$type] = [
+                        'type' => $type,
+                        'requirement' => 'optional',
+                        'status' => 'optional_not_generated',
+                        'publish_status' => 'none',
+                        'id' => null,
+                        'schema_name' => 'FAQPage Schema',
+                        'schema_data' => '',
+                        'json_valid' => false,
+                        'json_error' => '',
+                        'preview_snippet' => '',
+                        'updated_at' => null,
+                        'note' => 'No valid FAQ source content exists for this article. Empty FAQPage JSON-LD is not generated.'
+                    ];
+                }
+                continue;
+            }
+
             // Missing Card
             $eligible = true;
             $note = '';
@@ -480,6 +708,7 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
 
             $cards[$type] = [
                 'type' => $type,
+                'requirement' => $requirement,
                 'status' => $eligible ? 'missing' : 'not_eligible',
                 'publish_status' => 'none',
                 'id' => null,
@@ -554,7 +783,12 @@ function calculateSectionOverviewMetrics(array $sectionPages, array $dbByPage): 
 
     foreach ($sectionPages as $pk => $pMeta) {
         $reqTypes = $pMeta['schemas'];
-        $effectiveReq = array_filter($reqTypes, fn($t) => $t !== 'Review');
+        $isSingleBlog = str_starts_with($pk, 'blog-') && $pk !== 'blog-listing';
+        $effectiveReq = array_filter($reqTypes, function($t) use ($isSingleBlog) {
+            if ($t === 'Review') return false;
+            if ($isSingleBlog && $t === 'FAQPage') return false;
+            return true;
+        });
         $requiredSchemas += count($effectiveReq);
 
         $pageRows = $dbByPage[$pk] ?? [];
@@ -580,6 +814,12 @@ function calculateSectionOverviewMetrics(array $sectionPages, array $dbByPage): 
                     $pValid++;
                     $validSchemas++;
                 }
+            } elseif (($pk === 'services' && $rType === 'ItemList') || ($isSingleBlog && in_array($rType, ['Organization', 'BreadcrumbList', 'BlogPosting'], true))) {
+                // Dynamically generated runtime schema
+                $pPresent++;
+                $presentSchemas++;
+                $pValid++;
+                $validSchemas++;
             } else {
                 $pMissing++;
                 $missingSchemas++;
@@ -648,6 +888,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
         verifyCsrfOrDie();
     }
 
+    // A0. CENTRAL ORGANIZATION SCHEMA ACTIONS (DRAFT & PUBLISH)
+    if ($action === 'get_central_org_state') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array_merge(['success' => true], getCentralizedOrganizationState()));
+        exit;
+    }
+
+    if ($action === 'save_central_org_draft' || $action === 'publish_central_org_schema') {
+        header('Content-Type: application/json; charset=utf-8');
+        $rawJson = trim((string)($_POST['schema_data'] ?? ''));
+        if ($rawJson === '') {
+            echo json_encode(['success' => false, 'message' => 'Organization JSON-LD payload cannot be empty.']);
+            exit;
+        }
+        $decoded = json_decode($rawJson, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+            echo json_encode(['success' => false, 'message' => 'Invalid JSON syntax: ' . json_last_error_msg()]);
+            exit;
+        }
+        if (empty(trim((string)($decoded['name'] ?? '')))) {
+            echo json_encode(['success' => false, 'message' => 'Organization name is required.']);
+            exit;
+        }
+        $res = ($action === 'publish_central_org_schema')
+            ? publishCentralizedOrganizationSchema($decoded)
+            : saveCentralizedOrganizationDraft($decoded);
+        echo json_encode($res);
+        exit;
+    }
+
     // A. SAVE SCHEMA CARD (ISOLATED EDIT / UPDATE)
     if ($action === 'save_page_schema') {
         header('Content-Type: application/json; charset=utf-8');
@@ -686,40 +956,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
             }
 
             if ($schemaType === 'Organization' && !empty($val['data']) && is_array($val['data'])) {
-                $submittedOrg = $val['data'];
-                $existingCentral = getCentralizedOrganizationSchema();
-                $pageSpecificUrl = trim((string)($_POST['page_organization_url'] ?? ($submittedOrg['url'] ?? '')));
-                if ($pageSpecificUrl === '') {
-                    $pageSpecificUrl = resolveOrganizationPageUrl($pageKey);
-                }
+                $pubRes = publishCentralizedOrganizationSchema($val['data']);
+                echo json_encode([
+                    'success' => !empty($pubRes['success']),
+                    'id' => $id,
+                    'schema_type' => 'Organization',
+                    'page_key' => $pageKey,
+                    'status' => 'published',
+                    'message' => !empty($pubRes['success'])
+                        ? 'Central Organization schema published and synchronized across all pages.'
+                        : ($pubRes['message'] ?? 'Failed to publish Organization schema.')
+                ]);
+                exit;
+            }
 
-                // Shared Global Organization properties (everything except page-specific url)
-                $newCentral = $submittedOrg;
-                $newCentral['@context'] = 'https://schema.org';
-                $newCentral['@type'] = 'Organization';
-                $newCentral['@id'] = $existingCentral['@id'];
-                // Keep homepage canonical URL on central master unless editing homepage itself
-                $newCentral['url'] = ($pageKey === 'homepage') ? $pageSpecificUrl : ($existingCentral['url'] ?? 'https://myugcvideo.in/');
-                saveCentralizedOrganizationSchema($newCentral);
-
-                // Merge for the currently edited page with its own page-specific url
-                $mergedForPage = mergeOrganizationWithCentral(['url' => $pageSpecificUrl], $pageKey);
-                $schemaData = json_encode($mergedForPage, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-                // Keep all other Organization rows in page_schemas aligned with central shared properties while preserving each row's page-specific url
-                $allOrgRows = $db->query("SELECT id, page_key, schema_data FROM page_schemas WHERE schema_type = 'Organization'")->fetchAll(PDO::FETCH_ASSOC);
-                $syncOrgStmt = $db->prepare("UPDATE page_schemas SET schema_data = :sd, updated_at = NOW() WHERE id = :id");
-                foreach ($allOrgRows as $orow) {
-                    if ((int)$orow['id'] === $id || $orow['page_key'] === $pageKey) {
-                        continue;
-                    }
-                    $oDec = json_decode($orow['schema_data'], true);
-                    $oUrl = (is_array($oDec) && !empty($oDec['url'])) ? $oDec['url'] : resolveOrganizationPageUrl($orow['page_key']);
-                    $oMerged = mergeOrganizationWithCentral(['url' => $oUrl], $orow['page_key']);
-                    $syncOrgStmt->execute([
-                        ':sd' => json_encode($oMerged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                        ':id' => $orow['id']
-                    ]);
+            if ($schemaType !== 'Organization' && !empty($val['data']) && is_array($val['data']) && function_exists('normalizeCentralOrgReferencesInPayload')) {
+                $normSave = normalizeCentralOrgReferencesInPayload($val['data']);
+                $encodedNorm = json_encode($normSave, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                if ($encodedNorm !== false) {
+                    $schemaData = $encodedNorm;
                 }
             }
 
@@ -1160,19 +1415,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
             }
 
             if ($schema) {
-                if (($schema['schema_type'] ?? '') === 'Organization' && function_exists('mergeOrganizationWithCentral')) {
-                    $decOrg = json_decode($schema['schema_data'] ?? '', true);
-                    $mergedOrg = mergeOrganizationWithCentral(is_array($decOrg) ? $decOrg : [], $schema['page_key']);
-                    $schema['schema_data'] = json_encode($mergedOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                if (($schema['schema_type'] ?? '') === 'Organization' && function_exists('getCentralizedOrganizationSchema')) {
+                    $centralOrg = getCentralizedOrganizationSchema();
+                    $schema['schema_data'] = json_encode($centralOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                     echo json_encode([
                         'success' => true,
                         'is_new' => false,
                         'is_central_organization' => true,
-                        'central_organization' => getCentralizedOrganizationSchema(),
-                        'page_organization_url' => $mergedOrg['url'] ?? resolveOrganizationPageUrl($schema['page_key']),
+                        'central_organization' => $centralOrg,
                         'schema' => $schema
                     ]);
                     exit;
+                }
+                if (($schema['schema_type'] ?? '') === 'BlogPosting' && str_starts_with((string)($schema['page_key'] ?? ''), 'blog-') && $schema['page_key'] !== 'blog-listing' && function_exists('buildApprovedSingleBlogPostingSchema')) {
+                    $decBp = json_decode($schema['schema_data'] ?? '', true);
+                    $isApprovedBp = is_array($decBp) && is_array($decBp['mainEntityOfPage'] ?? null) && ($decBp['mainEntityOfPage']['@type'] ?? '') === 'WebPage' && ($decBp['inLanguage'] ?? '') === 'en-IN';
+                    if (!$isApprovedBp) {
+                        $unifiedBp = buildApprovedSingleBlogPostingSchema(substr($schema['page_key'], 5));
+                        if ($unifiedBp) {
+                            $schema['schema_data'] = json_encode($unifiedBp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                        }
+                    }
+                }
+                if (($schema['schema_type'] ?? '') !== 'Organization' && function_exists('normalizeCentralOrgReferencesInPayload')) {
+                    $decNorm = json_decode($schema['schema_data'] ?? '', true);
+                    if (is_array($decNorm)) {
+                        $schema['schema_data'] = json_encode(normalizeCentralOrgReferencesInPayload($decNorm), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    }
                 }
                 echo json_encode(['success' => true, 'is_new' => false, 'schema' => $schema]);
                 exit;
@@ -1189,13 +1458,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_POST['action']) || isset($
 
             $templateJson = $template ? json_encode($template, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '';
 
+            $resolvedTitle = ucwords(str_replace(['-', '_'], ' ', $pageKey));
+            if (str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
+                $tStmt = $db->prepare("SELECT title FROM blog_posts WHERE slug = :slug LIMIT 1");
+                $tStmt->execute([':slug' => substr($pageKey, 5)]);
+                $realBlogTitle = $tStmt->fetchColumn();
+                if ($realBlogTitle) {
+                    $resolvedTitle = (string)$realBlogTitle;
+                }
+            }
+
             echo json_encode([
                 'success' => true,
                 'is_new' => true,
                 'schema' => [
                     'id' => 0,
                     'page_key' => $pageKey,
-                    'page_title' => ucwords(str_replace(['-', '_'], ' ', $pageKey)),
+                    'page_title' => $resolvedTitle,
                     'schema_name' => $schemaType . ' Schema',
                     'schema_type' => $schemaType,
                     'schema_data' => $templateJson,
@@ -1506,7 +1785,7 @@ if (!empty($sectionParam) && isset($sectionsRegistry[$sectionParam])) {
     $currentView = $sectionParam;
     $currentSection = $sectionParam;
 } elseif (!empty($viewParam)) {
-    $validViews = ['dashboard', 'homepage', 'about', 'services', 'blogs', 'contact', 'validation', 'directory'];
+    $validViews = ['dashboard', 'organization', 'homepage', 'about', 'services', 'blogs', 'contact', 'validation', 'directory'];
     if (in_array($viewParam, $validViews, true)) {
         if ($viewParam === 'directory') {
             $currentView = 'services';
@@ -2305,6 +2584,12 @@ require_once CMS_ROOT . '/admin/includes/header.php';
       Dashboard
     </a>
 
+    <a href="?view=organization" class="sm-nav-link <?= $currentView === 'organization' ? 'active' : '' ?>">
+      <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"></path></svg>
+      Global Organization
+      <span class="sm-nav-badge">1</span>
+    </a>
+
     <a href="?view=homepage" class="sm-nav-link <?= $currentView === 'homepage' ? 'active' : '' ?>">
       <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
       Homepage
@@ -2357,7 +2642,7 @@ require_once CMS_ROOT . '/admin/includes/header.php';
     <div class="sm-subnav">
       <span class="sm-subnav-label">Blog Scope:</span>
       <a href="?view=blogs&blog_sub=listing" class="sm-subnav-btn <?= $blogSubView === 'listing' ? 'active' : '' ?>">
-        Blog Listing Page (/blogs) [2 Schemas]
+        Blog Listing Page (/blogs) [4 Schemas]
       </a>
       <span style="color:var(--border-sage); margin:0 0.35rem;">|</span>
       <span class="sm-subnav-label">Individual Articles (<?= count($publishedBlogs) ?>):</span>
@@ -2539,6 +2824,196 @@ require_once CMS_ROOT . '/admin/includes/header.php';
         </a>
       </div>
     </div>
+
+  <!-- =========================================================================
+       VIEW 1B: GLOBAL ORGANIZATION SCHEMA MANAGER (5-SECTION CENTRAL EDITOR)
+       ========================================================================= -->
+  <?php elseif ($currentView === 'organization'):
+    $orgState = getCentralizedOrganizationState();
+    $orgDraft = $orgState['draft'];
+    $orgPublished = $orgState['published'];
+    $orgMeta = $orgState['meta'];
+    $orgHasUnpub = !empty($orgState['has_unpublished_changes']);
+    $orgDefaults = getApprovedDefaultOrganizationSchema();
+  ?>
+    <div class="card sm-card-padded" style="margin-bottom:1.25rem; border:1px solid rgba(54,217,176,0.28);">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap; margin-bottom:0.35rem;">
+            <h2 class="sm-section-heading" style="margin:0;">Global Organization Schema Manager</h2>
+            <span id="corg_status_badge" class="sm-badge <?= $orgHasUnpub ? 'draft' : 'published' ?>">
+              <?= $orgHasUnpub ? 'Unpublished Draft Changes' : 'Published &amp; Synced' ?>
+            </span>
+          </div>
+          <p class="sm-section-description" style="margin:0;">
+            One central Organization configuration shared across Homepage, About, Services, Contact, Blogs, and all detail pages. Drafts are never exposed publicly until published.
+          </p>
+          <div style="display:flex; gap:1.25rem; flex-wrap:wrap; margin-top:0.6rem; font-size:0.78rem; color:var(--text-dim);">
+            <span>Draft Saved: <strong id="corg_draft_ts" style="color:var(--text-muted);"><?= !empty($orgMeta['draft_updated_at']) ? sm_e(date('d M Y, H:i', strtotime($orgMeta['draft_updated_at']))) : 'Default Baseline' ?></strong></span>
+            <span>Last Published: <strong id="corg_pub_ts" style="color:var(--accent-mint);"><?= !empty($orgMeta['published_at']) ? sm_e(date('d M Y, H:i', strtotime($orgMeta['published_at']))) : 'Default Baseline' ?></strong></span>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="corgResetDefault()">Reset to Approved Default</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="corgSaveDraftBtn" onclick="corgSaveDraft(this)">Save Schema (Draft)</button>
+          <button type="button" class="btn btn-sm btn-primary" id="corgPublishBtn" onclick="corgPublishSchema(this)">Publish Schema</button>
+        </div>
+      </div>
+      <div id="corg_alert_box" style="display:none; margin-top:0.85rem; padding:0.65rem 0.9rem; border-radius:var(--radius-xs); font-size:0.84rem;"></div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1.1fr 0.9fr; gap:1.25rem; align-items:start;">
+      <!-- LEFT COLUMN: SECTIONS A - D -->
+      <div style="display:flex; flex-direction:column; gap:1.15rem;">
+
+        <!-- SECTION A: ORGANIZATION IDENTITY -->
+        <div class="card sm-card-padded">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <h3 class="sm-section-title" style="margin:0; font-size:1rem;">A. Organization Identity</h3>
+            <span class="sm-badge published" style="font-size:0.68rem;">CANONICAL IDENTITY</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">@context</label>
+              <input type="text" id="corg_context" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">@type</label>
+              <input type="text" id="corg_type" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div style="grid-column:span 2;">
+              <label class="form-label" style="font-size:0.78rem;">@id (Global Entity Identifier)</label>
+              <input type="text" id="corg_id" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Organization Name (name)</label>
+              <input type="text" id="corg_name" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Organization URL (url)</label>
+              <input type="text" id="corg_url" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+          </div>
+          <div id="corg_identity_warnings" style="display:none; margin-top:0.75rem; padding:0.65rem 0.85rem; border-radius:var(--radius-xs); background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#fbbf24; font-size:0.8rem;"></div>
+        </div>
+
+        <!-- SECTION B: ORGANIZATION INFORMATION -->
+        <div class="card sm-card-padded">
+          <h3 class="sm-section-title" style="margin:0 0 0.85rem 0; font-size:1rem;">B. Organization Information</h3>
+          <div style="margin-bottom:0.75rem;">
+            <label class="form-label" style="font-size:0.78rem;">Description</label>
+            <textarea id="corg_description" class="form-control" rows="3" oninput="corgSyncFromFields()"></textarea>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem;">
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Email</label>
+              <input type="email" id="corg_email" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Telephone</label>
+              <input type="text" id="corg_telephone" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION C: AREAS OF EXPERTISE (knowsAbout) -->
+        <div class="card sm-card-padded">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+            <h3 class="sm-section-title" style="margin:0; font-size:1rem;">C. Areas of Expertise (knowsAbout)</h3>
+            <span id="corg_knows_count" class="sm-count-badge" style="font-size:0.75rem;">0 items</span>
+          </div>
+          <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
+            <input type="text" id="corg_knows_input" class="form-control" placeholder="Add area of expertise (e.g., UGC Video Ads)" onkeydown="if(event.key==='Enter'){event.preventDefault();corgAddKnows();}">
+            <button type="button" class="btn btn-sm btn-primary" onclick="corgAddKnows()">Add</button>
+          </div>
+          <div id="corg_knows_err" style="display:none; color:#f87171; font-size:0.78rem; margin-bottom:0.5rem;"></div>
+          <div id="corg_knows_list" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
+        </div>
+
+        <!-- SECTION D: CONTACT POINT -->
+        <div class="card sm-card-padded">
+          <h3 class="sm-section-title" style="margin:0 0 0.85rem 0; font-size:1rem;">D. Contact Point</h3>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.85rem;">
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">@type</label>
+              <input type="text" id="corg_cp_type" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Contact Type (contactType)</label>
+              <input type="text" id="corg_cp_contact_type" class="form-control" placeholder="sales" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Contact Telephone</label>
+              <input type="text" id="corg_cp_telephone" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Contact Email</label>
+              <input type="email" id="corg_cp_email" class="form-control" oninput="corgSyncFromFields()">
+            </div>
+          </div>
+
+          <div style="padding-top:0.75rem; border-top:1px solid var(--border-sage-subtle);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <label class="form-label" style="font-size:0.78rem; margin:0;">Available Languages (availableLanguage)</label>
+              <span id="corg_lang_count" class="sm-count-badge" style="font-size:0.72rem;">0 languages</span>
+            </div>
+            <div style="display:flex; gap:0.5rem; margin-bottom:0.65rem;">
+              <input type="text" id="corg_lang_input" class="form-control" placeholder="Add language (e.g., English)" onkeydown="if(event.key==='Enter'){event.preventDefault();corgAddLang();}">
+              <button type="button" class="btn btn-sm btn-primary" onclick="corgAddLang()">Add</button>
+            </div>
+            <div id="corg_lang_err" style="display:none; color:#f87171; font-size:0.78rem; margin-bottom:0.5rem;"></div>
+            <div id="corg_lang_list" style="display:flex; flex-direction:column; gap:0.4rem;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: SECTION E - JSON-LD PREVIEW & VALIDATION -->
+      <div style="display:flex; flex-direction:column; gap:1.15rem; position:sticky; top:1.25rem;">
+        <div class="card sm-card-padded">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+            <h3 class="sm-section-title" style="margin:0; font-size:1rem;">E. JSON-LD Preview</h3>
+            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="corgFormatJson()" style="font-size:0.75rem;">Format JSON</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="corgCopyJson('draft')" style="font-size:0.75rem;">Copy JSON-LD</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="corgValidateNow()" style="font-size:0.75rem;">Validate JSON</button>
+            </div>
+          </div>
+
+          <div style="margin-bottom:0.9rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+              <span style="font-size:0.78rem; font-weight:700; color:#fbbf24; text-transform:uppercase; letter-spacing:0.04em;">Current Draft JSON-LD</span>
+              <span style="font-size:0.72rem; color:var(--text-dim);">Admin staging only</span>
+            </div>
+            <textarea id="corg_draft_json" class="sm-textarea-code" style="min-height:290px;" spellcheck="false" oninput="corgOnRawJsonInput()"></textarea>
+          </div>
+
+          <div id="corg_validation_box" style="padding:0.7rem 0.9rem; border-radius:var(--radius-xs); background:rgba(0,0,0,0.3); border:1px solid var(--border-sage-subtle); font-size:0.8rem; margin-bottom:0.9rem;"></div>
+
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+              <span style="font-size:0.78rem; font-weight:700; color:var(--accent-mint); text-transform:uppercase; letter-spacing:0.04em;">Published JSON-LD (Live on Website)</span>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="corgCopyJson('published')" style="font-size:0.72rem; padding:0.15rem 0.45rem;">Copy Published</button>
+            </div>
+            <textarea id="corg_published_json" class="sm-textarea-code" style="min-height:220px; opacity:0.88;" readonly spellcheck="false"></textarea>
+          </div>
+
+          <div style="display:flex; gap:0.65rem; margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border-sage-subtle);">
+            <button type="button" class="btn btn-secondary" style="flex:1;" onclick="corgSaveDraft(this)">Save Schema (Draft)</button>
+            <button type="button" class="btn btn-primary" style="flex:1;" onclick="corgPublishSchema(this)">Publish Schema</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__CORG_INITIAL__ = {
+        draft: <?= json_encode($orgDraft, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
+        published: <?= json_encode($orgPublished, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
+        defaults: <?= json_encode($orgDefaults, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
+        meta: <?= json_encode($orgMeta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>,
+        hasUnpublished: <?= $orgHasUnpub ? 'true' : 'false' ?>
+      };
+    </script>
 
   <!-- =========================================================================
        VIEW 2: REDESIGNED VALIDATION SECTION
@@ -2838,18 +3313,37 @@ require_once CMS_ROOT . '/admin/includes/header.php';
       </div>
 
     <!-- SECTION 1: REQUIRED APPROVED SCHEMAS -->
+    <?php
+      $isIndividualService = str_starts_with((string)$activePageKey, 'service-');
+      $reqCardsCount = count(array_filter($activeCards, fn($c) => ($c['requirement'] ?? 'required') === 'required'));
+      $optCardsCount = count(array_filter($activeCards, fn($c) => ($c['requirement'] ?? 'required') === 'optional'));
+      $cardLabelMap = [
+        'ProfessionalService' => 'Services',
+        'ItemList' => 'Services',
+        'BreadcrumbList' => 'Breadcrumb',
+        'CollectionPage' => 'Blog Collection',
+        'FAQPage' => 'FAQ',
+      ];
+    ?>
     <div>
       <div class="sm-section-header">
         <h3 class="sm-section-title">
           <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
           Required Approved Schemas
         </h3>
-        <span class="sm-badge published"><?= count($activeCards) ?> Required Types</span>
+        <?php if ($isIndividualService): ?>
+          <span class="sm-badge published"><?= count($activeCards) ?> Required Types</span>
+        <?php else: ?>
+          <span class="sm-badge published"><?= $reqCardsCount ?> Required<?= $optCardsCount > 0 ? ' · ' . $optCardsCount . ' Optional' : '' ?></span>
+        <?php endif; ?>
       </div>
 
       <div class="sm-cards-grid">
-        <?php foreach ($activeCards as $sType => $card): ?>
-          <div class="sm-card <?= $card['status'] === 'missing' ? 'missing' : ($card['status'] === 'not_eligible' ? 'not-eligible' : '') ?>" id="card_<?= sm_e($sType) ?>">
+        <?php foreach ($activeCards as $sType => $card):
+          $isOptCard = (($card['requirement'] ?? 'required') === 'optional');
+          $cardDisplayTitle = $isIndividualService ? $sType : ($cardLabelMap[$sType] ?? $sType);
+        ?>
+          <div class="sm-card <?= $card['status'] === 'missing' ? 'missing' : (in_array($card['status'], ['not_eligible', 'optional_not_generated'], true) ? 'not-eligible' : '') ?>" id="card_<?= sm_e($sType) ?>">
             
             <!-- Card Header -->
             <div class="sm-card-head">
@@ -2871,19 +3365,29 @@ require_once CMS_ROOT . '/admin/includes/header.php';
                     <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                   <?php endif; ?>
                 </div>
-                <span><?= sm_e($sType) ?></span>
+                <span><?= sm_e($cardDisplayTitle) ?></span>
               </div>
 
               <div class="sm-card-badges">
+                <?php if (!$isIndividualService): ?>
+                  <span class="sm-badge <?= $isOptCard ? 'draft' : 'published' ?>" style="font-size:0.68rem;">
+                    <?= $isOptCard ? 'Optional' : 'Required' ?>
+                  </span>
+                <?php endif; ?>
+                <?php if (!empty($card['is_override'])): ?>
+                  <span class="sm-badge draft" style="font-size:0.68rem;" title="Manually overridden in page_schemas">Manual Override</span>
+                <?php endif; ?>
                 <?php if ($card['status'] === 'present'): ?>
                   <span class="sm-badge <?= $card['publish_status'] === 'published' ? 'published' : 'draft' ?>">
-                    <?= $card['publish_status'] === 'published' ? 'Live' : 'Draft' ?>
+                    <?= (!$isIndividualService && $isOptCard) ? 'Active' : ($card['publish_status'] === 'published' ? 'Live' : 'Draft') ?>
                   </span>
                   <?php if ($card['json_valid']): ?>
                     <span class="sm-badge published" title="JSON-LD Syntax Valid">✓ Valid</span>
                   <?php else: ?>
                     <span class="sm-badge missing" title="JSON Syntax Error">✗ Error</span>
                   <?php endif; ?>
+                <?php elseif ($card['status'] === 'optional_not_generated'): ?>
+                  <span class="sm-badge not-eligible">Not Generated</span>
                 <?php elseif ($card['status'] === 'not_eligible'): ?>
                   <span class="sm-badge not-eligible">Not Eligible</span>
                 <?php else: ?>
@@ -2896,7 +3400,7 @@ require_once CMS_ROOT . '/admin/includes/header.php';
             <div class="sm-card-body">
               <div class="sm-card-meta">
                 <span><?= sm_e($activePageInfo['title']) ?></span>
-                <span><?= $card['id'] ? 'ID #' . $card['id'] : '<em style="color:var(--text-dim);">No ID</em>' ?></span>
+                <span><?= $card['id'] ? 'ID #' . $card['id'] : (!empty($card['is_dynamic']) ? '<em style="color:var(--accent-mint);">Dynamic</em>' : '<em style="color:var(--text-dim);">No ID</em>') ?></span>
               </div>
 
               <?php if ($card['status'] === 'present'): ?>
@@ -2904,8 +3408,13 @@ require_once CMS_ROOT . '/admin/includes/header.php';
                   <?= sm_e($card['preview_snippet'] ?: substr($card['schema_data'], 0, 160) . '...') ?>
                 </div>
                 <div style="font-size:0.75rem; color:var(--text-dim); display:flex; justify-content:space-between;">
-                  <span>Updated: <?= $card['updated_at'] ? date('d M Y, H:i', strtotime($card['updated_at'])) : '—' ?></span>
+                  <span>Updated: <?= $card['updated_at'] ? date('d M Y, H:i', strtotime($card['updated_at'])) : 'Runtime Synced' ?></span>
                   <span style="font-family:var(--font-mono);"><?= strlen($card['schema_data']) ?> bytes</span>
+                </div>
+              <?php elseif ($card['status'] === 'optional_not_generated'): ?>
+                <div class="sm-card-notice">
+                  <strong style="color:var(--text-muted); display:block; margin-bottom:0.25rem;">Optional FAQ Not Generated</strong>
+                  <?= sm_e($card['note']) ?>
                 </div>
               <?php elseif ($card['status'] === 'not_eligible'): ?>
                 <div class="sm-card-notice">
@@ -2921,7 +3430,22 @@ require_once CMS_ROOT . '/admin/includes/header.php';
 
             <!-- Card Actions Footer -->
             <div class="sm-card-foot">
-              <?php if ($card['status'] === 'present'): ?>
+              <?php if ($sType === 'Organization'): ?>
+                <div style="font-size:0.78rem; color:var(--accent-mint);">Shared Global Entity</div>
+                <a href="?view=organization" class="btn btn-sm btn-primary">
+                  Manage in Global Organization Editor →
+                </a>
+              <?php elseif ($card['status'] === 'optional_not_generated'): ?>
+                <div style="font-size:0.78rem; color:var(--text-dim);">Waiting for valid FAQ content</div>
+                <button type="button" class="btn btn-sm btn-secondary" disabled title="FAQPage is optional and generated only when valid FAQ source content exists">
+                  Not Generated
+                </button>
+              <?php elseif ($card['status'] === 'present' && !empty($card['is_dynamic'])): ?>
+                <div style="font-size:0.78rem; color:var(--accent-mint);">Generated dynamically on render</div>
+                <button type="button" class="btn btn-sm btn-secondary" onclick="openSchemaEditor('<?= sm_e($activePageKey) ?>', 0, '<?= sm_e($sType) ?>')">
+                  Customize / Save Override
+                </button>
+              <?php elseif ($card['status'] === 'present'): ?>
                 <div class="sm-foot-actions">
                   <button type="button" class="btn btn-sm btn-secondary" onclick="openSchemaEditor('<?= sm_e($activePageKey) ?>', <?= (int)$card['id'] ?>, '<?= sm_e($sType) ?>')">
                     <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
@@ -3379,78 +3903,73 @@ require_once CMS_ROOT . '/admin/includes/header.php';
         </div>
       </div>
 
-      <!-- Central Organization Structured Editor (shown only for Organization schemas) -->
-      <div id="orgStructuredEditor" style="display:none; border:1px solid rgba(54,217,176,0.3); border-radius:var(--radius-sm); padding:1rem; background:rgba(54,217,176,0.04); margin-bottom:0.5rem;">
+      <!-- Single Blog WebPage (BlogPosting + mainEntityOfPage) Structured Editor -->
+      <div id="blogWebPageStructuredEditor" style="display:none; border:1px solid rgba(54,217,176,0.3); border-radius:var(--radius-sm); padding:1rem; background:rgba(54,217,176,0.04); margin-bottom:0.5rem;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem; padding-bottom:0.6rem; border-bottom:1px solid rgba(255,255,255,0.08);">
           <div>
-            <strong style="color:#36D9B0; font-size:0.9rem;">Global Organization Properties (Shared Across All Pages)</strong>
-            <div style="font-size:0.76rem; color:var(--text-muted);">Editing these fields from any page automatically updates Homepage, About, Services, Contact, Blogs, and all detail pages.</div>
+            <strong style="color:#36D9B0; font-size:0.9rem;">Global / Fixed Schema Properties</strong>
+            <div style="font-size:0.76rem; color:var(--text-muted);">Approved Single Blog BlogPosting + nested WebPage (mainEntityOfPage) hierarchy.</div>
           </div>
-          <span class="sm-badge published" style="font-size:0.68rem;">GLOBAL SYNC</span>
+          <span class="sm-badge published" style="font-size:0.68rem;">APPROVED STRUCTURE</span>
         </div>
 
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Organization Name</label>
-            <input type="text" id="org_global_name" class="form-control" oninput="syncOrgInputsToJson()">
+            <label class="form-label" style="font-size:0.78rem;">@context</label>
+            <input type="text" id="wp_global_context" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Organization Image URL</label>
-            <input type="text" id="org_global_image" class="form-control" oninput="syncOrgInputsToJson()">
+            <label class="form-label" style="font-size:0.78rem;">@type (Outer)</label>
+            <input type="text" id="wp_global_type" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Email</label>
-            <input type="text" id="org_global_email" class="form-control" oninput="syncOrgInputsToJson()">
+            <label class="form-label" style="font-size:0.78rem;">mainEntityOfPage.@type</label>
+            <input type="text" id="wp_global_main_type" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Telephone</label>
-            <input type="text" id="org_global_telephone" class="form-control" oninput="syncOrgInputsToJson()">
-          </div>
-        </div>
-
-        <div style="margin-bottom:0.75rem;">
-          <label class="form-label" style="font-size:0.78rem;">Global Organization Description (Shared Everywhere)</label>
-          <textarea id="org_global_description" class="form-control" rows="2" oninput="syncOrgInputsToJson()"></textarea>
-        </div>
-
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
-          <div>
-            <label class="form-label" style="font-size:0.78rem;">Street Address</label>
-            <input type="text" id="org_global_street" class="form-control" oninput="syncOrgInputsToJson()">
+            <label class="form-label" style="font-size:0.78rem;">publisher.@type</label>
+            <input type="text" id="wp_global_pub_type" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Locality / Region / Postal / Country</label>
-            <div style="display:grid; grid-template-columns:1fr 1fr 0.7fr 0.5fr; gap:0.35rem;">
-              <input type="text" id="org_global_locality" class="form-control" placeholder="City" oninput="syncOrgInputsToJson()">
-              <input type="text" id="org_global_region" class="form-control" placeholder="State" oninput="syncOrgInputsToJson()">
-              <input type="text" id="org_global_postal" class="form-control" placeholder="ZIP" oninput="syncOrgInputsToJson()">
-              <input type="text" id="org_global_country" class="form-control" placeholder="IN" oninput="syncOrgInputsToJson()">
-            </div>
+            <label class="form-label" style="font-size:0.78rem;">publisher.@id</label>
+            <input type="text" id="wp_global_pub_id" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Contact Type &amp; Languages (comma-separated)</label>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.35rem;">
-              <input type="text" id="org_global_contact_type" class="form-control" placeholder="customer service" oninput="syncOrgInputsToJson()">
-              <input type="text" id="org_global_languages" class="form-control" placeholder="English, Hindi" oninput="syncOrgInputsToJson()">
-            </div>
-          </div>
-          <div>
-            <label class="form-label" style="font-size:0.78rem;">Area Served &amp; Social Profiles (sameAs, comma-separated)</label>
-            <div style="display:grid; grid-template-columns:0.6fr 1.4fr; gap:0.35rem;">
-              <input type="text" id="org_global_area_served" class="form-control" placeholder="India" oninput="syncOrgInputsToJson()">
-              <input type="text" id="org_global_same_as" class="form-control" placeholder="https://..." oninput="syncOrgInputsToJson()">
-            </div>
+            <label class="form-label" style="font-size:0.78rem;">inLanguage</label>
+            <input type="text" id="wp_global_language" class="form-control" placeholder="en-IN" oninput="syncWebPageInputsToJson()">
           </div>
         </div>
 
         <div style="padding-top:0.75rem; border-top:1px solid rgba(255,255,255,0.08);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
-            <strong style="color:#fff; font-size:0.86rem;">Page-Specific Organization Properties (This Page Only)</strong>
-            <span class="sm-badge" style="font-size:0.68rem; background:rgba(255,255,255,0.08); color:#fff;">PAGE OVERRIDE</span>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.55rem;">
+            <strong style="color:#fff; font-size:0.86rem;">Page-Specific Properties (This Blog Article)</strong>
+            <span class="sm-badge" style="font-size:0.68rem; background:rgba(255,255,255,0.08); color:#fff;">BLOG OVERRIDE</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; margin-bottom:0.75rem;">
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">BlogPosting @id</label>
+              <input type="text" id="wp_page_id" class="form-control" oninput="syncWebPageInputsToJson()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">mainEntityOfPage.@id (Canonical URL)</label>
+              <input type="text" id="wp_page_main_id" class="form-control" oninput="syncWebPageInputsToJson()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Blog URL (url)</label>
+              <input type="text" id="wp_page_url" class="form-control" oninput="syncWebPageInputsToJson()">
+            </div>
+            <div>
+              <label class="form-label" style="font-size:0.78rem;">Category (articleSection)</label>
+              <input type="text" id="wp_page_section" class="form-control" oninput="syncWebPageInputsToJson()">
+            </div>
+          </div>
+          <div style="margin-bottom:0.75rem;">
+            <label class="form-label" style="font-size:0.78rem;">Blog Title (headline)</label>
+            <input type="text" id="wp_page_name" class="form-control" oninput="syncWebPageInputsToJson()">
           </div>
           <div>
-            <label class="form-label" style="font-size:0.78rem;">Page-Specific Organization URL</label>
-            <input type="text" id="org_page_url" class="form-control" oninput="syncOrgInputsToJson()">
+            <label class="form-label" style="font-size:0.78rem;">Meta Description (description)</label>
+            <textarea id="wp_page_description" class="form-control" rows="2" oninput="syncWebPageInputsToJson()"></textarea>
           </div>
         </div>
       </div>
@@ -3464,7 +3983,7 @@ require_once CMS_ROOT . '/admin/includes/header.php';
             <button type="button" class="btn btn-sm btn-secondary" onclick="validateModalJsonNow()" style="font-size:0.75rem; padding:0.2rem 0.5rem;">Validate</button>
           </div>
         </div>
-        <textarea id="modal_schema_data" class="sm-textarea-code" spellcheck="false" placeholder="Enter valid JSON-LD schema..." oninput="if(document.getElementById('modal_schema_type').value==='Organization'){populateOrgInputsFromJson(this.value);}"></textarea>
+        <textarea id="modal_schema_data" class="sm-textarea-code" spellcheck="false" placeholder="Enter valid JSON-LD schema..." oninput="onModalSchemaTextareaInput()"></textarea>
       </div>
 
       <div id="modal_validation_box" style="padding:0.75rem 1rem; border-radius:var(--radius-xs); background:rgba(0,0,0,0.3); border:1px solid var(--border-sage-subtle); font-size:0.82rem;">
@@ -3515,7 +4034,6 @@ require_once CMS_ROOT . '/admin/includes/header.php';
         <div>
           <label class="form-label" style="font-size:0.82rem;">Select Schema.org Type</label>
           <select id="add_modal_schema_type" class="form-control" onchange="onAddSchemaTypeChange()">
-            <option value="Organization">Organization</option>
             <option value="WebSite">WebSite</option>
             <option value="WebPage">WebPage</option>
             <option value="BreadcrumbList">BreadcrumbList</option>
@@ -3696,78 +4214,456 @@ function closeValDetailsModal() {
   document.getElementById('valDetailsModal').classList.remove('open');
 }
 
-let currentOrgBaseJson = null;
+/* =========================================================================
+   CENTRAL GLOBAL ORGANIZATION SCHEMA EDITOR (SECTIONS A - E)
+   ========================================================================= */
+let corgState = window.__CORG_INITIAL__ || null;
 
-function populateOrgInputsFromJson(jsonStr) {
-  const box = document.getElementById('orgStructuredEditor');
+function corgEscapeHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function corgShowAlert(msg, isError) {
+  const box = document.getElementById('corg_alert_box');
+  if (!box) return;
+  box.style.display = 'block';
+  box.style.background = isError ? 'rgba(239,68,68,0.12)' : 'rgba(54,217,176,0.12)';
+  box.style.border = isError ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(54,217,176,0.35)';
+  box.style.color = isError ? '#fca5a5' : '#36D9B0';
+  box.textContent = msg;
+}
+
+function corgNormalizeObj(obj) {
+  const cp = (obj && typeof obj.contactPoint === 'object' && !Array.isArray(obj.contactPoint)) ? obj.contactPoint : {};
+  return {
+    '@context': String((obj && obj['@context']) || 'https://schema.org').trim(),
+    '@type': String((obj && obj['@type']) || 'Organization').trim(),
+    '@id': String((obj && obj['@id']) || 'https://myugcvideo.in/#organization').trim(),
+    name: String((obj && obj.name) || '').trim(),
+    url: String((obj && obj.url) || '').trim(),
+    description: String((obj && obj.description) || '').trim(),
+    email: String((obj && obj.email) || '').trim(),
+    telephone: String((obj && obj.telephone) || '').trim(),
+    knowsAbout: Array.isArray(obj && obj.knowsAbout) ? obj.knowsAbout.map(x => String(x).trim()).filter(Boolean) : [],
+    contactPoint: {
+      '@type': String(cp['@type'] || 'ContactPoint').trim(),
+      telephone: String(cp.telephone !== undefined ? cp.telephone : ((obj && obj.telephone) || '')).trim(),
+      email: String(cp.email !== undefined ? cp.email : ((obj && obj.email) || '')).trim(),
+      contactType: String(cp.contactType || 'sales').trim(),
+      availableLanguage: Array.isArray(cp.availableLanguage) ? cp.availableLanguage.map(x => String(x).trim()).filter(Boolean) : []
+    }
+  };
+}
+
+function corgPopulateFields(obj) {
+  const d = corgNormalizeObj(obj);
+  corgState.draft = d;
+  document.getElementById('corg_context').value = d['@context'];
+  document.getElementById('corg_type').value = d['@type'];
+  document.getElementById('corg_id').value = d['@id'];
+  document.getElementById('corg_name').value = d.name;
+  document.getElementById('corg_url').value = d.url;
+  document.getElementById('corg_description').value = d.description;
+  document.getElementById('corg_email').value = d.email;
+  document.getElementById('corg_telephone').value = d.telephone;
+  document.getElementById('corg_cp_type').value = d.contactPoint['@type'];
+  document.getElementById('corg_cp_contact_type').value = d.contactPoint.contactType;
+  document.getElementById('corg_cp_telephone').value = d.contactPoint.telephone;
+  document.getElementById('corg_cp_email').value = d.contactPoint.email;
+  corgRenderKnowsList();
+  corgRenderLangList();
+  document.getElementById('corg_draft_json').value = JSON.stringify(d, null, 2);
+  document.getElementById('corg_published_json').value = JSON.stringify(corgNormalizeObj(corgState.published), null, 2);
+  corgValidateNow();
+}
+
+function corgSyncFromFields() {
+  if (!corgState) return;
+  const d = corgState.draft;
+  d['@context'] = document.getElementById('corg_context').value.trim();
+  d['@type'] = document.getElementById('corg_type').value.trim();
+  d['@id'] = document.getElementById('corg_id').value.trim();
+  d.name = document.getElementById('corg_name').value.trim();
+  d.url = document.getElementById('corg_url').value.trim();
+  d.description = document.getElementById('corg_description').value.trim();
+  d.email = document.getElementById('corg_email').value.trim();
+  d.telephone = document.getElementById('corg_telephone').value.trim();
+  d.contactPoint['@type'] = document.getElementById('corg_cp_type').value.trim();
+  d.contactPoint.contactType = document.getElementById('corg_cp_contact_type').value.trim();
+  d.contactPoint.telephone = document.getElementById('corg_cp_telephone').value.trim();
+  d.contactPoint.email = document.getElementById('corg_cp_email').value.trim();
+  document.getElementById('corg_draft_json').value = JSON.stringify(d, null, 2);
+  corgValidateNow();
+}
+
+function corgOnRawJsonInput() {
+  try {
+    const parsed = JSON.parse(document.getElementById('corg_draft_json').value);
+    const norm = corgNormalizeObj(parsed);
+    corgState.draft = norm;
+    document.getElementById('corg_context').value = norm['@context'];
+    document.getElementById('corg_type').value = norm['@type'];
+    document.getElementById('corg_id').value = norm['@id'];
+    document.getElementById('corg_name').value = norm.name;
+    document.getElementById('corg_url').value = norm.url;
+    document.getElementById('corg_description').value = norm.description;
+    document.getElementById('corg_email').value = norm.email;
+    document.getElementById('corg_telephone').value = norm.telephone;
+    document.getElementById('corg_cp_type').value = norm.contactPoint['@type'];
+    document.getElementById('corg_cp_contact_type').value = norm.contactPoint.contactType;
+    document.getElementById('corg_cp_telephone').value = norm.contactPoint.telephone;
+    document.getElementById('corg_cp_email').value = norm.contactPoint.email;
+    corgRenderKnowsList();
+    corgRenderLangList();
+  } catch (e) {}
+  corgValidateNow();
+}
+
+function corgRenderKnowsList() {
+  const listEl = document.getElementById('corg_knows_list');
+  const countEl = document.getElementById('corg_knows_count');
+  if (!listEl || !corgState) return;
+  const items = corgState.draft.knowsAbout || [];
+  if (countEl) countEl.textContent = items.length + ' items';
+  listEl.innerHTML = items.map((val, idx) => `
+    <div style="display:flex; gap:0.4rem; align-items:center;">
+      <input type="text" class="form-control" value="${corgEscapeHtml(val)}" onchange="corgEditKnows(${idx}, this.value)" style="flex:1; font-size:0.84rem; padding:0.4rem 0.65rem;">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="corgMoveKnows(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up">↑</button>
+      <button type="button" class="btn btn-sm btn-secondary" onclick="corgMoveKnows(${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''} title="Move Down">↓</button>
+      <button type="button" class="btn btn-sm btn-danger" onclick="corgDeleteKnows(${idx})" title="Delete">×</button>
+    </div>
+  `).join('');
+}
+
+function corgAddKnows() {
+  const inp = document.getElementById('corg_knows_input');
+  const errEl = document.getElementById('corg_knows_err');
+  const val = inp.value.trim();
+  errEl.style.display = 'none';
+  if (!val) {
+    errEl.textContent = 'Please enter a non-empty area of expertise.';
+    errEl.style.display = 'block';
+    return;
+  }
+  const exists = corgState.draft.knowsAbout.some(x => x.toLowerCase() === val.toLowerCase());
+  if (exists) {
+    errEl.textContent = 'Duplicate entry: "' + val + '" is already in knowsAbout.';
+    errEl.style.display = 'block';
+    return;
+  }
+  corgState.draft.knowsAbout.push(val);
+  inp.value = '';
+  corgRenderKnowsList();
+  corgSyncFromFields();
+}
+
+function corgEditKnows(idx, newVal) {
+  const errEl = document.getElementById('corg_knows_err');
+  const clean = String(newVal || '').trim();
+  errEl.style.display = 'none';
+  if (!clean) {
+    errEl.textContent = 'Empty knowsAbout entries are not allowed.';
+    errEl.style.display = 'block';
+    corgRenderKnowsList();
+    return;
+  }
+  const dup = corgState.draft.knowsAbout.some((x, i) => i !== idx && x.toLowerCase() === clean.toLowerCase());
+  if (dup) {
+    errEl.textContent = 'Duplicate entry: "' + clean + '" already exists.';
+    errEl.style.display = 'block';
+    corgRenderKnowsList();
+    return;
+  }
+  corgState.draft.knowsAbout[idx] = clean;
+  corgSyncFromFields();
+}
+
+function corgMoveKnows(idx, dir) {
+  const arr = corgState.draft.knowsAbout;
+  const target = idx + dir;
+  if (target < 0 || target >= arr.length) return;
+  const tmp = arr[idx];
+  arr[idx] = arr[target];
+  arr[target] = tmp;
+  corgRenderKnowsList();
+  corgSyncFromFields();
+}
+
+function corgDeleteKnows(idx) {
+  corgState.draft.knowsAbout.splice(idx, 1);
+  corgRenderKnowsList();
+  corgSyncFromFields();
+}
+
+function corgRenderLangList() {
+  const listEl = document.getElementById('corg_lang_list');
+  const countEl = document.getElementById('corg_lang_count');
+  if (!listEl || !corgState) return;
+  const langs = corgState.draft.contactPoint.availableLanguage || [];
+  if (countEl) countEl.textContent = langs.length + ' languages';
+  listEl.innerHTML = langs.map((val, idx) => `
+    <div style="display:flex; gap:0.4rem; align-items:center;">
+      <input type="text" class="form-control" value="${corgEscapeHtml(val)}" onchange="corgEditLang(${idx}, this.value)" style="flex:1; font-size:0.84rem; padding:0.35rem 0.65rem;">
+      <button type="button" class="btn btn-sm btn-danger" onclick="corgDeleteLang(${idx})" title="Delete">×</button>
+    </div>
+  `).join('');
+}
+
+function corgAddLang() {
+  const inp = document.getElementById('corg_lang_input');
+  const errEl = document.getElementById('corg_lang_err');
+  const val = inp.value.trim();
+  errEl.style.display = 'none';
+  if (!val) {
+    errEl.textContent = 'Please enter a non-empty language.';
+    errEl.style.display = 'block';
+    return;
+  }
+  const exists = corgState.draft.contactPoint.availableLanguage.some(x => x.toLowerCase() === val.toLowerCase());
+  if (exists) {
+    errEl.textContent = 'Duplicate language: "' + val + '" is already listed.';
+    errEl.style.display = 'block';
+    return;
+  }
+  corgState.draft.contactPoint.availableLanguage.push(val);
+  inp.value = '';
+  corgRenderLangList();
+  corgSyncFromFields();
+}
+
+function corgEditLang(idx, newVal) {
+  const errEl = document.getElementById('corg_lang_err');
+  const clean = String(newVal || '').trim();
+  errEl.style.display = 'none';
+  if (!clean) {
+    errEl.textContent = 'Empty language values are not allowed.';
+    errEl.style.display = 'block';
+    corgRenderLangList();
+    return;
+  }
+  const dup = corgState.draft.contactPoint.availableLanguage.some((x, i) => i !== idx && x.toLowerCase() === clean.toLowerCase());
+  if (dup) {
+    errEl.textContent = 'Duplicate language: "' + clean + '" already exists.';
+    errEl.style.display = 'block';
+    corgRenderLangList();
+    return;
+  }
+  corgState.draft.contactPoint.availableLanguage[idx] = clean;
+  corgSyncFromFields();
+}
+
+function corgDeleteLang(idx) {
+  corgState.draft.contactPoint.availableLanguage.splice(idx, 1);
+  corgRenderLangList();
+  corgSyncFromFields();
+}
+
+function corgValidateNow() {
+  const valBox = document.getElementById('corg_validation_box');
+  const idWarnBox = document.getElementById('corg_identity_warnings');
+  if (!valBox) return false;
+  const raw = document.getElementById('corg_draft_json').value;
+  let errors = [];
+  let warnings = [];
+  let parsed = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    errors.push('Invalid JSON syntax: ' + e.message);
+  }
+  if (parsed) {
+    if (parsed['@context'] !== 'https://schema.org') warnings.push('Risky Identity Change: @context is normally "https://schema.org".');
+    if (parsed['@type'] !== 'Organization') warnings.push('Risky Identity Change: @type should be "Organization".');
+    if (!parsed['@id'] || !/^https?:\/\/.+#organization$/i.test(parsed['@id'])) {
+      warnings.push('Identity Warning: @id should be a canonical URL ending with #organization (e.g. https://myugcvideo.in/#organization).');
+    }
+    if (!parsed.url || !/^https?:\/\/.+/i.test(parsed.url)) {
+      errors.push('Organization url must be a valid http(s) URL.');
+    } else if (parsed.url !== 'https://myugcvideo.in/') {
+      warnings.push('Identity Warning: Central Organization url differs from https://myugcvideo.in/.');
+    }
+    if (!parsed.name) errors.push('Organization name is required.');
+    if (!parsed.description) warnings.push('Organization description is empty.');
+    if (parsed.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.email)) warnings.push('Organization email format looks invalid.');
+    if (!Array.isArray(parsed.knowsAbout) || parsed.knowsAbout.length === 0) warnings.push('knowsAbout list is empty.');
+  }
+
+  if (idWarnBox) {
+    const idWarns = warnings.filter(w => w.includes('Identity'));
+    if (idWarns.length) {
+      idWarnBox.style.display = 'block';
+      idWarnBox.innerHTML = idWarns.map(w => '<div>⚠ ' + corgEscapeHtml(w) + '</div>').join('');
+    } else {
+      idWarnBox.style.display = 'none';
+      idWarnBox.innerHTML = '';
+    }
+  }
+
+  let html = '';
+  if (errors.length) {
+    html += '<div style="color:#f87171; font-weight:700; margin-bottom:0.25rem;">✗ Validation Errors</div>';
+    html += errors.map(e => '<div style="color:#fca5a5;">• ' + corgEscapeHtml(e) + '</div>').join('');
+  } else {
+    html += '<div style="color:#36D9B0; font-weight:700;">✓ Valid Organization JSON-LD</div>';
+  }
+  if (warnings.length) {
+    html += '<div style="color:#fbbf24; margin-top:0.35rem;">' + warnings.map(w => '<div>⚠ ' + corgEscapeHtml(w) + '</div>').join('') + '</div>';
+  }
+  valBox.innerHTML = html;
+  return errors.length === 0;
+}
+
+function corgFormatJson() {
+  try {
+    const parsed = JSON.parse(document.getElementById('corg_draft_json').value);
+    document.getElementById('corg_draft_json').value = JSON.stringify(corgNormalizeObj(parsed), null, 2);
+    corgValidateNow();
+  } catch (e) {
+    corgShowAlert('Cannot format invalid JSON: ' + e.message, true);
+  }
+}
+
+function corgCopyJson(which) {
+  const el = document.getElementById(which === 'published' ? 'corg_published_json' : 'corg_draft_json');
+  if (!el) return;
+  navigator.clipboard.writeText(el.value).then(() => {
+    corgShowAlert((which === 'published' ? 'Published' : 'Draft') + ' JSON-LD copied to clipboard.', false);
+  }).catch(() => {
+    el.select();
+    document.execCommand('copy');
+  });
+}
+
+function corgResetDefault() {
+  if (!corgState || !corgState.defaults) return;
+  corgPopulateFields(corgState.defaults);
+  corgShowAlert('Loaded approved default Organization JSON-LD into Draft (click Save Schema or Publish Schema to persist).', false);
+}
+
+function corgSubmitAction(actionName, btn) {
+  if (!corgValidateNow()) {
+    corgShowAlert('Please fix JSON validation errors before saving.', true);
+    return;
+  }
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = actionName === 'publish_central_org_schema' ? 'Publishing...' : 'Saving...'; }
+
+  const fd = new FormData();
+  fd.append('action', actionName);
+  fd.append('schema_data', document.getElementById('corg_draft_json').value);
+  fd.append('csrf_token', CSRF_TOKEN);
+
+  fetch(ADMIN_API, { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+      if (!data.success) {
+        corgShowAlert(data.message || 'Operation failed.', true);
+        return;
+      }
+      corgState.draft = data.draft || corgState.draft;
+      corgState.published = data.published || corgState.published;
+      corgState.meta = data.meta || corgState.meta;
+      corgPopulateFields(corgState.draft);
+      const badge = document.getElementById('corg_status_badge');
+      if (badge) {
+        badge.className = 'sm-badge ' + (data.has_unpublished_changes ? 'draft' : 'published');
+        badge.textContent = data.has_unpublished_changes ? 'Unpublished Draft Changes' : 'Published & Synced';
+      }
+      if (data.meta && data.meta.draft_updated_at) {
+        const dEl = document.getElementById('corg_draft_ts');
+        if (dEl) dEl.textContent = data.meta.draft_updated_at;
+      }
+      if (data.meta && data.meta.published_at) {
+        const pEl = document.getElementById('corg_pub_ts');
+        if (pEl) pEl.textContent = data.meta.published_at;
+      }
+      corgShowAlert(
+        actionName === 'publish_central_org_schema'
+          ? 'Central Organization Schema published and synchronized across all pages!'
+          : 'Draft saved! Public pages remain unchanged until you click Publish Schema.',
+        false
+      );
+    })
+    .catch(err => {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
+      corgShowAlert('Request error: ' + err.message, true);
+    });
+}
+
+function corgSaveDraft(btn) { corgSubmitAction('save_central_org_draft', btn); }
+function corgPublishSchema(btn) { corgSubmitAction('publish_central_org_schema', btn); }
+
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.__CORG_INITIAL__ && document.getElementById('corg_draft_json')) {
+    corgPopulateFields(window.__CORG_INITIAL__.draft);
+  }
+});
+
+function isSingleBlogWebPageModal() {
+  const st = document.getElementById('modal_schema_type').value;
+  const pk = document.getElementById('modal_page_key').value;
+  return st === 'WebPage' && pk.startsWith('blog-') && pk !== 'blog-listing';
+}
+
+function populateWebPageInputsFromJson(jsonStr) {
+  const box = document.getElementById('blogWebPageStructuredEditor');
   if (!box) return;
   try {
     const obj = JSON.parse(jsonStr);
-    currentOrgBaseJson = obj;
-    document.getElementById('org_global_name').value = obj.name || '';
-    document.getElementById('org_global_image').value = obj.image || '';
-    document.getElementById('org_global_email').value = obj.email || '';
-    document.getElementById('org_global_telephone').value = obj.telephone || '';
-    document.getElementById('org_global_description').value = obj.description || '';
-    const addr = obj.address || {};
-    document.getElementById('org_global_street').value = addr.streetAddress || '';
-    document.getElementById('org_global_locality').value = addr.addressLocality || '';
-    document.getElementById('org_global_region').value = addr.addressRegion || '';
-    document.getElementById('org_global_postal').value = addr.postalCode || '';
-    document.getElementById('org_global_country').value = (addr.addressCountry && typeof addr.addressCountry === 'object') ? (addr.addressCountry.name || '') : (addr.addressCountry || '');
-    const cp = Array.isArray(obj.contactPoint) ? (obj.contactPoint[0] || {}) : (obj.contactPoint || {});
-    document.getElementById('org_global_contact_type').value = cp.contactType || '';
-    document.getElementById('org_global_languages').value = Array.isArray(cp.availableLanguage) ? cp.availableLanguage.join(', ') : (cp.availableLanguage || '');
-    const area = Array.isArray(obj.areaServed) ? (obj.areaServed[0] || {}) : (obj.areaServed || {});
-    document.getElementById('org_global_area_served').value = typeof area === 'object' ? (area.name || '') : (area || '');
-    document.getElementById('org_global_same_as').value = Array.isArray(obj.sameAs) ? obj.sameAs.join(', ') : (obj.sameAs || '');
-    document.getElementById('org_page_url').value = obj.url || '';
+    const mep = (obj && typeof obj.mainEntityOfPage === 'object') ? obj.mainEntityOfPage : {};
+    const pub = (obj && typeof obj.publisher === 'object') ? obj.publisher : {};
+    document.getElementById('wp_global_context').value = obj['@context'] || 'https://schema.org';
+    document.getElementById('wp_global_type').value = obj['@type'] || 'BlogPosting';
+    document.getElementById('wp_global_main_type').value = mep['@type'] || 'WebPage';
+    document.getElementById('wp_global_pub_type').value = pub['@type'] || 'Organization';
+    document.getElementById('wp_global_pub_id').value = pub['@id'] || 'https://myugcvideo.in/#organization';
+    document.getElementById('wp_global_language').value = obj.inLanguage || 'en-IN';
+    document.getElementById('wp_page_id').value = obj['@id'] || '';
+    document.getElementById('wp_page_main_id').value = mep['@id'] || obj.url || '';
+    document.getElementById('wp_page_url').value = obj.url || '';
+    document.getElementById('wp_page_section').value = obj.articleSection || '';
+    document.getElementById('wp_page_name').value = obj.headline || '';
+    document.getElementById('wp_page_description').value = obj.description || '';
   } catch (e) {}
 }
 
-function syncOrgInputsToJson() {
-  if (document.getElementById('modal_schema_type').value !== 'Organization') return;
-  let obj = {};
-  try {
-    obj = JSON.parse(document.getElementById('modal_schema_data').value || '{}');
-  } catch (e) {
-    obj = currentOrgBaseJson ? Object.assign({}, currentOrgBaseJson) : {};
-  }
-  obj['@context'] = 'https://schema.org';
-  obj['@type'] = 'Organization';
-  obj['@id'] = 'https://myugcvideo.in/#organization';
-  obj.name = document.getElementById('org_global_name').value.trim();
-  obj.url = document.getElementById('org_page_url').value.trim();
-  obj.image = document.getElementById('org_global_image').value.trim();
-  obj.description = document.getElementById('org_global_description').value.trim();
-  obj.email = document.getElementById('org_global_email').value.trim();
-  obj.telephone = document.getElementById('org_global_telephone').value.trim();
-  obj.address = {
-    '@type': 'PostalAddress',
-    streetAddress: document.getElementById('org_global_street').value.trim(),
-    addressLocality: document.getElementById('org_global_locality').value.trim(),
-    addressRegion: document.getElementById('org_global_region').value.trim(),
-    postalCode: document.getElementById('org_global_postal').value.trim(),
-    addressCountry: { '@type': 'Country', name: document.getElementById('org_global_country').value.trim() || 'IN' }
+function syncWebPageInputsToJson() {
+  if (!isSingleBlogWebPageModal()) return;
+  const ordered = {
+    '@context': document.getElementById('wp_global_context').value.trim() || 'https://schema.org',
+    '@type': document.getElementById('wp_global_type').value.trim() || 'BlogPosting',
+    '@id': document.getElementById('wp_page_id').value.trim(),
+    'mainEntityOfPage': {
+      '@type': document.getElementById('wp_global_main_type').value.trim() || 'WebPage',
+      '@id': document.getElementById('wp_page_main_id').value.trim()
+    },
+    'headline': document.getElementById('wp_page_name').value.trim(),
+    'description': document.getElementById('wp_page_description').value.trim(),
+    'url': document.getElementById('wp_page_url').value.trim(),
+    'articleSection': document.getElementById('wp_page_section').value.trim(),
+    'publisher': {
+      '@type': document.getElementById('wp_global_pub_type').value.trim() || 'Organization',
+      '@id': document.getElementById('wp_global_pub_id').value.trim() || 'https://myugcvideo.in/#organization'
+    },
+    'inLanguage': document.getElementById('wp_global_language').value.trim() || 'en-IN'
   };
-  const langs = document.getElementById('org_global_languages').value.split(',').map(s => s.trim()).filter(Boolean);
-  obj.contactPoint = {
-    '@type': 'ContactPoint',
-    telephone: obj.telephone,
-    email: obj.email,
-    contactType: document.getElementById('org_global_contact_type').value.trim() || 'customer service',
-    availableLanguage: langs.length ? langs : ['English', 'Hindi']
-  };
-  obj.areaServed = { '@type': 'Country', name: document.getElementById('org_global_area_served').value.trim() || 'India' };
-  const sameAs = document.getElementById('org_global_same_as').value.split(',').map(s => s.trim()).filter(Boolean);
-  if (sameAs.length) obj.sameAs = sameAs; else delete obj.sameAs;
-
-  document.getElementById('modal_schema_data').value = JSON.stringify(obj, null, 2);
+  document.getElementById('modal_schema_data').value = JSON.stringify(ordered, null, 2);
   validateModalJsonNow();
+}
+
+function onModalSchemaTextareaInput() {
+  if (isSingleBlogWebPageModal()) {
+    populateWebPageInputsFromJson(document.getElementById('modal_schema_data').value);
+  }
 }
 
 // 1. OPEN SCHEMA EDITOR (EDIT EXISTING SCHEMA)
 function openSchemaEditor(pageKey, schemaId, schemaType) {
+  if (schemaType === 'Organization') {
+    window.location.href = '?view=organization';
+    return;
+  }
   const fd = new FormData();
   fd.append('action', 'get_schema_card_data');
   fd.append('id', schemaId || 0);
@@ -3790,12 +4686,12 @@ function openSchemaEditor(pageKey, schemaId, schemaType) {
         document.getElementById('modalSchemaTitle').innerText = (s.id ? 'Edit ' : 'Create ') + s.schema_type + ' Schema';
         document.getElementById('modalSchemaSubtitle').innerText = s.page_key + (s.id ? ' (ID #' + s.id + ')' : ' (New)');
 
-        const orgBox = document.getElementById('orgStructuredEditor');
-        if (s.schema_type === 'Organization' && orgBox) {
-          orgBox.style.display = 'block';
-          populateOrgInputsFromJson(s.schema_data || '{}');
-        } else if (orgBox) {
-          orgBox.style.display = 'none';
+        const wpBox = document.getElementById('blogWebPageStructuredEditor');
+        if (s.schema_type === 'WebPage' && s.page_key && s.page_key.startsWith('blog-') && s.page_key !== 'blog-listing' && wpBox) {
+          wpBox.style.display = 'block';
+          populateWebPageInputsFromJson(s.schema_data || '{}');
+        } else if (wpBox) {
+          wpBox.style.display = 'none';
         }
 
         validateModalJsonNow();
@@ -3841,9 +4737,6 @@ function submitModalSave(btn) {
   fd.append('schema_name', schemaName);
   fd.append('status', status);
   fd.append('schema_data', schemaData);
-  if (schemaType === 'Organization' && document.getElementById('org_page_url')) {
-    fd.append('page_organization_url', document.getElementById('org_page_url').value.trim());
-  }
   fd.append('csrf_token', CSRF_TOKEN);
 
   fetch(ADMIN_API, { method: 'POST', body: fd })

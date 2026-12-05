@@ -39,18 +39,7 @@ function getSupportedSchemaTypes(): array {
 function getDefaultSchemaTemplate(string $type): string {
     $baseUrl = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
     $templates = [
-        'Organization' => [
-            '@context' => 'https://schema.org',
-            '@type' => 'Organization',
-            'name' => 'MY UGC VIDEO',
-            'url' => $baseUrl . '/',
-            'logo' => $baseUrl . '/images/hero/hero-creator.jpg',
-            'description' => 'Premier performance-driven UGC video production studio and creator network.',
-            'sameAs' => [
-                'https://instagram.com/myugcvideo',
-                'https://linkedin.com/company/myugcvideo'
-            ]
-        ],
+        'Organization' => getApprovedDefaultOrganizationSchema(),
         'ProfessionalService' => [
             '@context' => 'https://schema.org',
             '@type' => 'ProfessionalService',
@@ -152,16 +141,21 @@ function getDefaultSchemaTemplate(string $type): string {
         'BlogPosting' => [
             '@context' => 'https://schema.org',
             '@type' => 'BlogPosting',
+            '@id' => $baseUrl . '/blog/example-post#article',
+            'mainEntityOfPage' => [
+                '@type' => 'WebPage',
+                '@id' => $baseUrl . '/blog/example-post'
+            ],
             'headline' => 'Blog Post Headline',
             'description' => 'Detailed summary of the blog post.',
-            'image' => $baseUrl . '/images/blogs/blog-1.jpg',
+            'url' => $baseUrl . '/blog/example-post',
+            'inLanguage' => 'en-IN',
             'author' => [
                 '@type' => 'Person',
-                'name' => 'Editorial Team',
-                'jobTitle' => 'Content Creator'
+                'name' => 'MY UGC VIDEO Editorial Team'
             ],
             'datePublished' => date('c'),
-            'dateModified' => date('c')
+            'image' => $baseUrl . '/images/blogs/blog-1.jpg'
         ],
         'BreadcrumbList' => [
             '@context' => 'https://schema.org',
@@ -375,7 +369,7 @@ function validateSchemaJsonLd(string $jsonString): array {
         $errors[] = 'Invalid @context property. Must declare https://schema.org.';
     }
 
-    // Validate @type or @graph
+    // Validate @type or @graph (supports string @type, array @type, or @graph)
     $type = $decoded['@type'] ?? '';
     $hasGraph = isset($decoded['@graph']) && is_array($decoded['@graph']);
 
@@ -383,37 +377,26 @@ function validateSchemaJsonLd(string $jsonString): array {
         $errors[] = 'Missing "@type" declaration or "@graph" array.';
     }
 
-    // Reject forbidden properties ('provider', 'publisher') anywhere in the payload
-    $findForbidden = function (array $arr) use (&$findForbidden): array {
-        $found = [];
-        foreach ($arr as $k => $v) {
-            if ($k === 'provider' || $k === 'publisher') {
-                $found[] = $k;
-            }
-            if (is_array($v)) {
-                $found = array_merge($found, $findForbidden($v));
-            }
-        }
-        return array_values(array_unique($found));
-    };
-    $forbiddenFound = $findForbidden($decoded);
-    if (!empty($forbiddenFound)) {
-        $errors[] = 'Forbidden schema property detected (' . implode(', ', $forbiddenFound) . '). The "provider" and "publisher" properties are not permitted on any schema entity.';
+    if ($hasGraph && empty($decoded['@graph'])) {
+        $errors[] = '"@graph" array cannot be empty.';
     }
 
-    // Checks for specific schema types
-    if (!empty($type)) {
+    // Warn (never block) on non-standard root @type; allow any valid Schema.org property
+    $primaryTypes = is_array($type) ? $type : ($type !== '' ? [$type] : []);
+    if (!empty($primaryTypes)) {
         $supportedTypes = array_keys(getSupportedSchemaTypes());
-        if (!in_array($type, $supportedTypes)) {
-            $warnings[] = "Schema type '{$type}' is not in the standard recommended list. Ensure it conforms to Schema.org standards.";
+        foreach ($primaryTypes as $pt) {
+            if (is_string($pt) && !in_array($pt, $supportedTypes, true)) {
+                $warnings[] = "Schema type '{$pt}' is not in the standard recommended list. Ensure it conforms to Schema.org standards.";
+            }
         }
 
-        if ($type === 'BlogPosting' || $type === 'Article') {
-            if (empty($decoded['headline'])) $errors[] = 'Missing required property "headline" for BlogPosting/Article.';
+        if (array_intersect($primaryTypes, ['BlogPosting', 'Article'])) {
+            if (empty($decoded['headline'])) $warnings[] = 'Recommended property "headline" is missing for BlogPosting/Article.';
             if (empty($decoded['author'])) $warnings[] = 'Recommended property "author" is missing.';
             if (empty($decoded['datePublished'])) $warnings[] = 'Recommended property "datePublished" is missing.';
-        } elseif ($type === 'Organization' || $type === 'ProfessionalService') {
-            if (empty($decoded['name'])) $errors[] = "Missing required property 'name' for {$type}.";
+        } elseif (array_intersect($primaryTypes, ['Organization', 'ProfessionalService'])) {
+            if (empty($decoded['name'])) $errors[] = "Missing required property 'name' for " . implode('/', $primaryTypes) . ".";
             if (empty($decoded['url'])) $warnings[] = 'Recommended property "url" is missing.';
         }
     }
@@ -688,8 +671,8 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
         }
     } catch (Throwable $e) {}
 
-    // 1. Organization Schema (Always merged with central Organization + blog's own canonical url)
-    $orgEntity = mergeOrganizationWithCentral($customSchemasByType['Organization'] ?? ['url' => $canonical], 'blog-' . $cleanSlug);
+    // 1. Organization Schema (Always uses central published Organization configuration)
+    $orgEntity = getCentralizedOrganizationSchema();
     unset($orgEntity['@context']);
     $graph[] = $orgEntity;
 
@@ -699,16 +682,10 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
     } else {
         $homeUrl = rtrim($canonicalBase, '/');
         $breadcrumbs = [
-            ["@type" => "ListItem", "position" => 1, "name" => "Home", "item" => $homeUrl],
-            ["@type" => "ListItem", "position" => 2, "name" => "Blogs", "item" => $canonicalBase . "/blogs"]
+            ["@type" => "ListItem", "position" => 1, "name" => "Home", "item" => $homeUrl . "/"],
+            ["@type" => "ListItem", "position" => 2, "name" => "Blogs", "item" => $canonicalBase . "/blogs"],
+            ["@type" => "ListItem", "position" => 3, "name" => (string)$post['title'], "item" => $canonical],
         ];
-        $pos = 3;
-        if (!empty($post['category_name'])) {
-            $catSlug = function_exists('slugify') ? slugify($post['category_name']) : strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $post['category_name']), '-'));
-            $breadcrumbs[] = ["@type" => "ListItem", "position" => $pos, "name" => $post['category_name'], "item" => $canonicalBase . "/blogs?category=" . urlencode($catSlug)];
-            $pos++;
-        }
-        $breadcrumbs[] = ["@type" => "ListItem", "position" => $pos, "name" => $post['title'], "item" => $canonical];
 
         $graph[] = [
             "@type" => "BreadcrumbList",
@@ -717,13 +694,14 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
         ];
     }
 
-    // 3. BlogPosting Schema (Custom override from page_schemas or Resolved via Centralized Manager Priority Rules)
-    if (!empty($customSchemasByType['BlogPosting'])) {
+    // 3. Unified Approved Single Blog BlogPosting Schema (#article + nested mainEntityOfPage WebPage)
+    if (!empty($customSchemasByType['BlogPosting']) && is_array($customSchemasByType['BlogPosting']['mainEntityOfPage'] ?? null) && ($customSchemasByType['BlogPosting']['mainEntityOfPage']['@type'] ?? '') === 'WebPage' && ($customSchemasByType['BlogPosting']['inLanguage'] ?? '') === 'en-IN') {
         $graph[] = $customSchemasByType['BlogPosting'];
     } else {
-        $blogPosting = resolveBlogPostingSchema($post, $faqs);
-        if ($blogPosting) {
-            $graph[] = $blogPosting;
+        $bpBlock = buildApprovedSingleBlogPostingSchema($cleanSlug, $post);
+        if ($bpBlock) {
+            unset($bpBlock['@context']);
+            $graph[] = $bpBlock;
         }
     }
 
@@ -762,7 +740,207 @@ function renderCentralizedBlogSchema(array $post, array $faqs = []): ?array {
  * @param string $pageKey The unique page key (e.g. 'homepage', 'about', 'service-ugc-video-ads-company', 'blog-listing', 'blog-xyz')
  * @return string HTML containing separate <script type="application/ld+json"> blocks
  */
+/**
+ * Retrieve saved Blog Schema Builder state for a blog post ID (stored in schema_settings).
+ */
+function getBlogSchemaBuilderState(int $postId): ?array {
+    if ($postId <= 0) return null;
+    $raw = getSchemaSetting('blog_schema_builder_' . $postId, null);
+    if (!is_string($raw) || trim($raw) === '') {
+        return null;
+    }
+    $dec = json_decode($raw, true);
+    if (!is_array($dec) || !isset($dec['selected_types']) || !is_array($dec['selected_types'])) {
+        return null;
+    }
+    return $dec;
+}
+
+/**
+ * Persist Blog Schema Builder state (selected types, mode, and per-type custom JSON edits)
+ * without duplicating full Central Organization data unless explicitly customized.
+ */
+function saveBlogSchemaBuilderState(int $postId, string $rawStateJson, string $schemaMode = 'recommended'): bool {
+    if ($postId <= 0) return false;
+    $dec = json_decode($rawStateJson, true);
+    if (!is_array($dec)) {
+        return false;
+    }
+    $allowedTypes = ['Organization', 'BreadcrumbList', 'BlogPosting', 'FAQPage', 'Custom'];
+    $selected = [];
+    foreach (($dec['selected_types'] ?? []) as $t) {
+        if (is_string($t) && in_array($t, $allowedTypes, true) && !in_array($t, $selected, true)) {
+            $selected[] = $t;
+        }
+    }
+    $editors = [];
+    $customFlags = [];
+    foreach ($selected as $t) {
+        $isCustom = !empty($dec['custom_flags'][$t]);
+        $customFlags[$t] = $isCustom;
+        // Never duplicate full Central Organization data unless the user explicitly customized it for this blog
+        if ($t === 'Organization' && !$isCustom) {
+            continue;
+        }
+        $edVal = trim((string)($dec['editors'][$t] ?? ''));
+        if ($edVal !== '' && $isCustom) {
+            $editors[$t] = $edVal;
+        }
+    }
+    $payload = [
+        'mode' => ($schemaMode === 'upload') ? 'upload' : 'recommended',
+        'selected_types' => $selected,
+        'custom_flags' => $customFlags,
+        'editors' => $editors,
+        'updated_at' => date('c'),
+    ];
+    return setSchemaSetting('blog_schema_builder_' . $postId, json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+}
+
+/**
+ * Build a single schema entity for a blog post by type using centralized approved generators.
+ */
+function buildBlogBuilderSchemaForType(string $type, array $post, array $faqs = []): ?array {
+    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
+    $cleanSlug = (string)($post['slug'] ?? '');
+    if ($cleanSlug === '' && !empty($post['title']) && function_exists('slugify')) {
+        $cleanSlug = slugify((string)$post['title']);
+    }
+    $canonical = $canonicalBase . '/blog/' . urlencode($cleanSlug);
+    $desc = trim((string)(!empty($post['meta_description']) ? $post['meta_description'] : ($post['excerpt'] ?? '')));
+
+    switch ($type) {
+        case 'Organization':
+            return getCentralizedOrganizationSchema();
+        case 'BreadcrumbList':
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'BreadcrumbList',
+                '@id' => $canonical . '#breadcrumb',
+                'itemListElement' => [
+                    ['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $canonicalBase . '/'],
+                    ['@type' => 'ListItem', 'position' => 2, 'name' => 'Blogs', 'item' => $canonicalBase . '/blogs'],
+                    ['@type' => 'ListItem', 'position' => 3, 'name' => (string)($post['title'] ?? ''), 'item' => $canonical],
+                ],
+            ];
+        case 'BlogPosting':
+            return buildApprovedSingleBlogPostingSchema($cleanSlug, $post);
+        case 'FAQPage':
+            $validFaqs = array_values(array_filter($faqs, fn($f) => !empty(trim($f['question'] ?? '')) && !empty(trim($f['answer'] ?? ''))));
+            if (empty($validFaqs)) {
+                return null;
+            }
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'FAQPage',
+                '@id' => $canonical . '#faq',
+                'mainEntity' => array_map(fn($f) => [
+                    '@type' => 'Question',
+                    'name' => trim($f['question']),
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim($f['answer'])],
+                ], $validFaqs),
+            ];
+        case 'Custom':
+            return [
+                '@context' => 'https://schema.org',
+                '@type' => 'Thing',
+                'name' => (string)($post['title'] ?? ''),
+                'url' => $canonical,
+            ];
+    }
+    return null;
+}
+
+/**
+ * Render HTML <script type="application/ld+json"> tags for a published blog using its Schema Builder state.
+ */
+function renderBlogBuilderPublicSchemas(array $post, array $faqs, array $builderState): string {
+    if (($post['status'] ?? 'draft') !== 'published') {
+        return '';
+    }
+    $output = "\n  <!-- Dynamic Blog Schema Builder JSON-LD -->\n";
+    $seenKeys = [];
+    $allowedBuilderTypes = ['Organization', 'BreadcrumbList', 'BlogPosting', 'FAQPage', 'Custom'];
+    foreach (($builderState['selected_types'] ?? []) as $sType) {
+        if (!in_array($sType, $allowedBuilderTypes, true)) {
+            continue;
+        }
+        $isCustom = !empty($builderState['custom_flags'][$sType]);
+        $entity = null;
+        if ($isCustom && !empty($builderState['editors'][$sType])) {
+            $dec = json_decode((string)$builderState['editors'][$sType], true);
+            if (is_array($dec)) {
+                $entity = $dec;
+            }
+        }
+        if ($entity === null) {
+            $entity = buildBlogBuilderSchemaForType($sType, $post, $faqs);
+        }
+        if (!$entity || !is_array($entity)) {
+            continue;
+        }
+        // Never emit empty FAQPage
+        if (($entity['@type'] ?? '') === 'FAQPage' && empty($entity['mainEntity'])) {
+            continue;
+        }
+        if (!isset($entity['@context'])) {
+            $entity = array_merge(['@context' => 'https://schema.org'], $entity);
+        }
+        $eType = is_array($entity['@type'] ?? '') ? implode(',', $entity['@type']) : (string)($entity['@type'] ?? $sType);
+        $eId = (string)($entity['@id'] ?? '');
+        $dedupKey = $eType . '::' . $eId;
+        $isSingletonType = in_array($eType, ['Organization', 'BreadcrumbList', 'BlogPosting'], true);
+        if (($isSingletonType || $eId !== '') && isset($seenKeys[$dedupKey])) {
+            continue;
+        }
+        if ($isSingletonType || $eId !== '') {
+            $seenKeys[$dedupKey] = true;
+        }
+        $cleanJson = str_replace('</script>', '<\/script>', json_encode($entity, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
+    }
+    return $output;
+}
+
 function renderDynamicPageSchemas(string $pageKey): string {
+    // Draft blogs must never expose public JSON-LD even if override rows exist in page_schemas
+    if (str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
+        try {
+            $db = getDb();
+            $pubChk = $db->prepare(
+                "SELECT p.*, c.name AS category_name
+                 FROM `blog_posts` p
+                 LEFT JOIN `categories` c ON p.category_id = c.id
+                 WHERE p.`slug` = :slug AND p.`status` = 'published' AND (p.`published_at` IS NULL OR p.`published_at` <= NOW())
+                 LIMIT 1"
+            );
+            $pubChk->execute([':slug' => substr($pageKey, 5)]);
+            $publishedBlogRow = $pubChk->fetch(PDO::FETCH_ASSOC);
+            if (!$publishedBlogRow) {
+                return '';
+            }
+            $faqs = !empty($publishedBlogRow['faqs_json']) ? json_decode($publishedBlogRow['faqs_json'], true) : [];
+            $faqsArr = is_array($faqs) ? $faqs : [];
+
+            // Priority 1: Option B uploaded JSON file
+            if (($publishedBlogRow['schema_type'] ?? '') === 'upload' && !empty($publishedBlogRow['custom_schema'])) {
+                $uploaded = json_decode((string)$publishedBlogRow['custom_schema'], true);
+                if (is_array($uploaded)) {
+                    $cleanJson = str_replace('</script>', '<\/script>', json_encode($uploaded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                    return "\n  <!-- Uploaded Blog JSON-LD -->\n  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
+                }
+            }
+
+            // Priority 2: Per-blog Schema Builder configuration (if saved for this blog)
+            $builderState = getBlogSchemaBuilderState((int)$publishedBlogRow['id']);
+            if ($builderState !== null) {
+                return renderBlogBuilderPublicSchemas($publishedBlogRow, $faqsArr, $builderState);
+            }
+        } catch (Throwable $e) {
+            return '';
+        }
+    }
+
     $schemas = getPublishedPageSchemas($pageKey);
     
     // Fallback for blog detail pages if no direct page_schemas records exist yet
@@ -799,6 +977,26 @@ function renderDynamicPageSchemas(string $pageKey): string {
 
     $output = "\n  <!-- Centralized Dynamic Schema Manager JSON-LD -->\n";
     $seenIds = [];
+    $hasOrganizationEmitted = false;
+    $isSingleBlog = str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing';
+    $singleBlogPostingEmitted = false;
+
+    // If a Single Blog has a published BlogPosting override in page_schemas matching #article, honor it once
+    if ($isSingleBlog) {
+        foreach ($schemas as $chkS) {
+            if (($chkS['schema_type'] ?? '') === 'BlogPosting' && !$singleBlogPostingEmitted) {
+                $bpDec = json_decode(trim($chkS['schema_data'] ?? ''), true);
+                if (is_array($bpDec) && is_array($bpDec['mainEntityOfPage'] ?? null) && ($bpDec['mainEntityOfPage']['@type'] ?? '') === 'WebPage' && ($bpDec['inLanguage'] ?? '') === 'en-IN') {
+                    if (!isset($bpDec['@context'])) {
+                        $bpDec = array_merge(['@context' => 'https://schema.org'], $bpDec);
+                    }
+                    $cleanJson = str_replace('</script>', '<\/script>', json_encode($bpDec, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                    $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
+                    $singleBlogPostingEmitted = true;
+                }
+            }
+        }
+    }
 
     $hasWebSiteOnPage = false;
     foreach ($schemas as $chkS) {
@@ -840,13 +1038,22 @@ function renderDynamicPageSchemas(string $pageKey): string {
         }
 
         foreach ($itemsToRender as $item) {
+            // On Single Blog pages, skip legacy BlogPosting / standalone WebPage rows so only the single approved BlogPosting+mainEntityOfPage JSON-LD is emitted
+            if ($isSingleBlog && in_array($item['@type'] ?? '', ['BlogPosting', 'WebPage'], true)) {
+                continue;
+            }
+
             $item = normalizeSchemaEntity($item, $pageKey);
 
-            // Merge Organization entities with the centralized master Organization record
+            // Replace any Organization entity with the single central published Organization record
             $rawType = $item['@type'] ?? '';
             $rawTypes = is_array($rawType) ? $rawType : [$rawType];
             if (in_array('Organization', $rawTypes, true)) {
-                $item = mergeOrganizationWithCentral($item, $pageKey);
+                if ($hasOrganizationEmitted) {
+                    continue;
+                }
+                $item = getCentralizedOrganizationSchema();
+                $hasOrganizationEmitted = true;
             }
 
             // Duplicate protection on @type and @id to ensure different schema types (e.g. AboutPage and WebPage) both render independently
@@ -863,6 +1070,11 @@ function renderDynamicPageSchemas(string $pageKey): string {
             // Prevent phantom CreativeWork nodes in validators from dangling isPartOf -> #website when WebSite is not on this page
             if (!$hasWebSiteOnPage && isset($item['isPartOf']['@id']) && str_ends_with((string)$item['isPartOf']['@id'], '/#website')) {
                 unset($item['isPartOf']);
+            }
+
+            // Never emit empty FAQPage JSON-LD
+            if ($typeKey === 'FAQPage' && empty($item['mainEntity'])) {
+                continue;
             }
 
             // Enforce VideoObject rules: only on homepage/services and only when complete
@@ -893,10 +1105,10 @@ function renderDynamicPageSchemas(string $pageKey): string {
                 }
             }
 
-            if ($entityKey !== '::' && isset($seenIds[$entityKey])) {
+            if ($id !== '' && isset($seenIds[$entityKey])) {
                 continue;
             }
-            if ($entityKey !== '::') {
+            if ($id !== '') {
                 $seenIds[$entityKey] = true;
             }
 
@@ -913,31 +1125,79 @@ function renderDynamicPageSchemas(string $pageKey): string {
         }
     }
 
-    // Append Services Listing ItemList if not already emitted
-    if ($pageKey === 'services' && !isset($seenIds['ItemList::https://myugcvideo.in/services#itemlist'])) {
-        $svcList = buildServicesListingItemListSchema();
-        if ($svcList) {
-            $seenIds['ItemList::' . ($svcList['@id'] ?? '')] = true;
-            $cleanJson = str_replace('</script>', '<\/script>', json_encode($svcList, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    // Ensure every relevant public page emits the single central published Organization schema exactly once
+    if (!$hasOrganizationEmitted && in_array('Organization', getPageRecommendedSchemaTypes($pageKey), true)) {
+        $centralOrg = getCentralizedOrganizationSchema();
+        $orgKey = 'Organization::' . ($centralOrg['@id'] ?? '');
+        if (!isset($seenIds[$orgKey])) {
+            $seenIds[$orgKey] = true;
+            $hasOrganizationEmitted = true;
+            $cleanJson = str_replace('</script>', '<\/script>', json_encode($centralOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
         }
     }
 
-    // Append WebPage entity on Blog Detail pages if not already in page_schemas
-    if (str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
-        $hasWebPage = false;
+    // Append Services Listing ItemList only if no ItemList was already emitted for /services
+    if ($pageKey === 'services') {
+        $hasItemListEmitted = false;
         foreach (array_keys($seenIds) as $sk) {
-            if (str_starts_with($sk, 'WebPage::')) {
-                $hasWebPage = true;
+            if (str_starts_with($sk, 'ItemList::')) {
+                $hasItemListEmitted = true;
                 break;
             }
         }
-        if (!$hasWebPage) {
-            $blogWp = buildBlogDetailWebPageSchema(substr($pageKey, 5));
-            if ($blogWp) {
-                $cleanJson = str_replace('</script>', '<\/script>', json_encode($blogWp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        if (!$hasItemListEmitted) {
+            $svcList = buildServicesListingItemListSchema();
+            if ($svcList) {
+                $seenIds['ItemList::' . ($svcList['@id'] ?? '')] = true;
+                $cleanJson = str_replace('</script>', '<\/script>', json_encode($svcList, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
                 $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
             }
+        }
+    }
+
+    // On Single Blog pages, emit ONE dynamic BlogPosting JSON-LD block (#article, no separate WebPage block)
+    if ($isSingleBlog) {
+        $blogSlug = substr($pageKey, 5);
+        if (!$singleBlogPostingEmitted) {
+            $blogBp = buildApprovedSingleBlogPostingSchema($blogSlug);
+            if ($blogBp) {
+                $cleanJson = str_replace('</script>', '<\/script>', json_encode($blogBp, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
+            }
+        }
+        // Conditional FAQPage from blog_posts.faqs_json if not already emitted from page_schemas
+        $hasFaqEmitted = false;
+        foreach (array_keys($seenIds) as $sk) {
+            if (str_starts_with($sk, 'FAQPage::')) {
+                $hasFaqEmitted = true;
+                break;
+            }
+        }
+        if (!$hasFaqEmitted) {
+            try {
+                $db = getDb();
+                $fStmt = $db->prepare("SELECT faqs_json FROM blog_posts WHERE slug = :s AND status = 'published' LIMIT 1");
+                $fStmt->execute([':s' => $blogSlug]);
+                $rawFaqs = $fStmt->fetchColumn();
+                $decFaqs = is_string($rawFaqs) && $rawFaqs !== '' ? json_decode($rawFaqs, true) : [];
+                $validFaqs = is_array($decFaqs) ? array_values(array_filter($decFaqs, fn($f) => !empty(trim($f['question'] ?? '')) && !empty(trim($f['answer'] ?? '')))) : [];
+                if (!empty($validFaqs)) {
+                    $base = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
+                    $faqNode = [
+                        '@context' => 'https://schema.org',
+                        '@type' => 'FAQPage',
+                        '@id' => $base . '/blog/' . $blogSlug . '#faq',
+                        'mainEntity' => array_map(fn($f) => [
+                            '@type' => 'Question',
+                            'name' => trim($f['question']),
+                            'acceptedAnswer' => ['@type' => 'Answer', 'text' => trim($f['answer'])],
+                        ], $validFaqs),
+                    ];
+                    $cleanJson = str_replace('</script>', '<\/script>', json_encode($faqNode, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                    $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
+                }
+            } catch (Throwable $e) {}
         }
     }
 
@@ -1110,186 +1370,328 @@ function syncPublishedSchemasToStaticFile(string $pageKey): bool {
  */
 function getPageRecommendedSchemaTypes(string $pageKey): array {
     if ($pageKey === 'homepage') {
-        return ['ProfessionalService', 'Organization', 'WebPage'];
+        return ['Organization', 'WebPage', 'ProfessionalService'];
     }
     if ($pageKey === 'about') {
-        return ['AboutPage', 'WebPage', 'Organization', 'BreadcrumbList'];
+        return ['Organization', 'WebPage', 'BreadcrumbList'];
     }
     if ($pageKey === 'services') {
-        return ['Organization', 'BreadcrumbList', 'FAQPage', 'WebPage'];
+        return ['Organization', 'WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage'];
     }
     if (str_starts_with($pageKey, 'service-')) {
         return ['Service', 'Organization', 'BreadcrumbList', 'FAQPage', 'WebPage'];
     }
     if ($pageKey === 'blog-listing') {
-        return ['CollectionPage', 'WebPage', 'BreadcrumbList', 'Organization'];
+        return ['Organization', 'WebPage', 'BreadcrumbList', 'CollectionPage'];
     }
     if ($pageKey === 'contact') {
-        return ['ContactPage', 'WebPage', 'Organization', 'BreadcrumbList'];
+        return ['Organization', 'WebPage', 'BreadcrumbList'];
     }
     if (str_starts_with($pageKey, 'blog-') || str_starts_with($pageKey, 'blog:')) {
-        return ['BlogPosting', 'Organization', 'BreadcrumbList'];
+        return ['Organization', 'BreadcrumbList', 'BlogPosting'];
     }
     return ['WebPage'];
 }
 
 /**
- * Centralized Canonical Organization Entity
- * Reads from schema_settings ('central_organization_schema'), falling back to homepage master.
- * Stable @id: https://myugcvideo.in/#organization
+ * Approved Default Global Organization JSON-LD Configuration
  */
-function getCentralizedOrganizationSchema(): array {
-    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
-    $homeUrl = rtrim($canonicalBase, '/');
-    $masterId = $homeUrl . '/#organization';
-
-    $stored = getSchemaSetting('central_organization_schema', null);
-    if (is_string($stored) && $stored !== '') {
-        $decoded = json_decode($stored, true);
-        if (is_array($decoded) && !empty($decoded['name'])) {
-            $decoded = stripForbiddenSchemaPropertiesRecursive($decoded);
-            $decoded['@context'] = 'https://schema.org';
-            $decoded['@type'] = 'Organization';
-            $decoded['@id'] = $masterId;
-            return $decoded;
-        }
-    }
-
-    // Fallback: read Homepage Organization row from page_schemas
-    try {
-        $db = getDb();
-        $rawHome = $db->query("SELECT schema_data FROM page_schemas WHERE page_key = 'homepage' AND schema_type = 'Organization' LIMIT 1")->fetchColumn();
-        if (is_string($rawHome) && $rawHome !== '') {
-            $decHome = json_decode($rawHome, true);
-            if (is_array($decHome) && !empty($decHome['name'])) {
-                $decHome = stripForbiddenSchemaPropertiesRecursive($decHome);
-                $decHome['@context'] = 'https://schema.org';
-                $decHome['@type'] = 'Organization';
-                $decHome['@id'] = $masterId;
-                return $decHome;
-            }
-        }
-    } catch (Throwable $e) {
-        error_log("Schema Manager: Error reading fallback homepage Organization: " . $e->getMessage());
-    }
-
+function getApprovedDefaultOrganizationSchema(): array {
     return [
         "@context" => "https://schema.org",
         "@type" => "Organization",
-        "@id" => $masterId,
+        "@id" => "https://myugcvideo.in/#organization",
         "name" => "MY UGC VIDEO",
-        "url" => $homeUrl . "/",
-        "image" => $homeUrl . "/images/hero/hero-ugc-production.jpg",
-        "description" => "MY UGC VIDEO is a performance-driven UGC video production agency and creator network connecting brands with authentic creators for UGC video ads, product videos, testimonials, unboxing videos, AI UGC content and social media video production.",
+        "url" => "https://myugcvideo.in/",
+        "description" => "MY UGC VIDEO is a UGC video production agency helping brands create creator-led video ads, product videos, testimonials, unboxing videos, AI UGC content, and social media video content.",
         "email" => "hello@myugcvideo.in",
         "telephone" => "+91 98765 43210",
-        "address" => [
-            "@type" => "PostalAddress",
-            "streetAddress" => "Basement Floor, B-16, Block D, Ram Dutt Enclave, Uttam Nagar",
-            "addressLocality" => "New Delhi",
-            "addressRegion" => "Delhi",
-            "postalCode" => "110059",
-            "addressCountry" => [
-                "@type" => "Country",
-                "name" => "IN"
-            ]
+        "knowsAbout" => [
+            "UGC Video Production",
+            "UGC Video Ads",
+            "Product Video Production",
+            "Customer Testimonial Videos",
+            "Unboxing Videos",
+            "Product Review Videos",
+            "AI UGC Video Creation",
+            "UGC Video Editing",
+            "Creator-Led Video Marketing",
+            "Short-Form Social Media Videos"
         ],
         "contactPoint" => [
             "@type" => "ContactPoint",
             "telephone" => "+91 98765 43210",
             "email" => "hello@myugcvideo.in",
-            "contactType" => "customer service",
-            "availableLanguage" => ["English", "Hindi"]
-        ],
-        "areaServed" => [
-            "@type" => "Country",
-            "name" => "India"
-        ],
-        "sameAs" => [
-            "https://www.instagram.com/myugcvideo/",
-            "https://www.linkedin.com/company/myugcvideo/"
+            "contactType" => "sales",
+            "availableLanguage" => [
+                "English",
+                "Hindi"
+            ]
         ]
     ];
 }
 
 /**
- * Resolve the canonical URL for a given page_key.
+ * Sanitize Organization payload to keep ONLY approved global properties
+ * and strip obsolete fields (image, logo, address, areaServed, sameAs, etc.).
+ */
+function sanitizeCentralOrganizationSchema(array $data): array {
+    $defaults = getApprovedDefaultOrganizationSchema();
+    $data = stripForbiddenSchemaPropertiesRecursive($data);
+
+    $context = trim((string)($data['@context'] ?? ''));
+    if ($context === '') $context = $defaults['@context'];
+
+    $type = trim((string)($data['@type'] ?? ''));
+    if ($type === '') $type = $defaults['@type'];
+
+    $id = trim((string)($data['@id'] ?? ''));
+    if ($id === '') $id = $defaults['@id'];
+
+    $name = trim((string)($data['name'] ?? ''));
+    if ($name === '') $name = $defaults['name'];
+
+    $url = trim((string)($data['url'] ?? ''));
+    if ($url === '') $url = $defaults['url'];
+
+    $description = trim((string)($data['description'] ?? ''));
+    $email = trim((string)($data['email'] ?? ''));
+    $telephone = trim((string)($data['telephone'] ?? ''));
+
+    // Sanitize knowsAbout (preserve order, trim, remove empty & case-insensitive duplicates)
+    $knowsAbout = [];
+    $seenKnows = [];
+    $rawKnows = $data['knowsAbout'] ?? [];
+    if (is_string($rawKnows)) {
+        $rawKnows = explode(',', $rawKnows);
+    }
+    if (is_array($rawKnows)) {
+        foreach ($rawKnows as $item) {
+            if (!is_string($item) && !is_numeric($item)) continue;
+            $clean = trim((string)$item);
+            if ($clean === '') continue;
+            $key = strtolower($clean);
+            if (!isset($seenKnows[$key])) {
+                $seenKnows[$key] = true;
+                $knowsAbout[] = $clean;
+            }
+        }
+    }
+
+    // Sanitize contactPoint
+    $rawCp = $data['contactPoint'] ?? [];
+    if (is_array($rawCp) && isset($rawCp[0]) && is_array($rawCp[0])) {
+        $rawCp = $rawCp[0];
+    }
+    if (!is_array($rawCp)) $rawCp = [];
+
+    $cpType = trim((string)($rawCp['@type'] ?? 'ContactPoint'));
+    if ($cpType === '') $cpType = 'ContactPoint';
+    $cpTel = trim((string)($rawCp['telephone'] ?? $telephone));
+    $cpEmail = trim((string)($rawCp['email'] ?? $email));
+    $cpContactType = trim((string)($rawCp['contactType'] ?? 'sales'));
+    if ($cpContactType === '') $cpContactType = 'sales';
+
+    $langs = [];
+    $seenLangs = [];
+    $rawLangs = $rawCp['availableLanguage'] ?? [];
+    if (is_string($rawLangs)) {
+        $rawLangs = explode(',', $rawLangs);
+    }
+    if (is_array($rawLangs)) {
+        foreach ($rawLangs as $lang) {
+            if (!is_string($lang) && !is_numeric($lang)) continue;
+            $cleanLang = trim((string)$lang);
+            if ($cleanLang === '') continue;
+            $lKey = strtolower($cleanLang);
+            if (!isset($seenLangs[$lKey])) {
+                $seenLangs[$lKey] = true;
+                $langs[] = $cleanLang;
+            }
+        }
+    }
+
+    return [
+        '@context' => $context,
+        '@type' => $type,
+        '@id' => $id,
+        'name' => $name,
+        'url' => $url,
+        'description' => $description,
+        'email' => $email,
+        'telephone' => $telephone,
+        'knowsAbout' => $knowsAbout,
+        'contactPoint' => [
+            '@type' => $cpType,
+            'telephone' => $cpTel,
+            'email' => $cpEmail,
+            'contactType' => $cpContactType,
+            'availableLanguage' => $langs,
+        ],
+    ];
+}
+
+/**
+ * Retrieve central Organization draft, published state, and metadata.
+ */
+function getCentralizedOrganizationState(): array {
+    $defaults = getApprovedDefaultOrganizationSchema();
+
+    $pubRaw = getSchemaSetting('central_organization_schema', null);
+    $published = null;
+    if (is_string($pubRaw) && trim($pubRaw) !== '') {
+        $dec = json_decode($pubRaw, true);
+        if (is_array($dec) && !empty($dec['name'])) {
+            $published = sanitizeCentralOrganizationSchema($dec);
+        }
+    }
+    if ($published === null) {
+        $published = $defaults;
+    }
+
+    $draftRaw = getSchemaSetting('central_organization_draft_json', null);
+    $draft = null;
+    if (is_string($draftRaw) && trim($draftRaw) !== '') {
+        $decDraft = json_decode($draftRaw, true);
+        if (is_array($decDraft) && !empty($decDraft['name'])) {
+            $draft = sanitizeCentralOrganizationSchema($decDraft);
+        }
+    }
+    if ($draft === null) {
+        $draft = $published;
+    }
+
+    $metaRaw = getSchemaSetting('central_organization_meta', null);
+    $meta = is_string($metaRaw) ? json_decode($metaRaw, true) : null;
+    if (!is_array($meta)) {
+        $meta = [
+            'status' => 'published',
+            'draft_updated_at' => null,
+            'published_at' => null,
+        ];
+    }
+
+    $hasUnpublishedChanges = json_encode($draft) !== json_encode($published);
+    if ($hasUnpublishedChanges) {
+        $meta['status'] = 'unpublished_changes';
+    } elseif (empty($meta['status'])) {
+        $meta['status'] = 'published';
+    }
+
+    return [
+        'published' => $published,
+        'draft' => $draft,
+        'meta' => $meta,
+        'has_unpublished_changes' => $hasUnpublishedChanges,
+    ];
+}
+
+/**
+ * Centralized Canonical Published Organization Entity.
+ * Never exposes unpublished draft changes on public pages.
+ */
+function getCentralizedOrganizationSchema(): array {
+    $state = getCentralizedOrganizationState();
+    return $state['published'];
+}
+
+/**
+ * Legacy helper retained for backward compatibility; always returns central Organization URL.
  */
 function resolveOrganizationPageUrl(string $pageKey): string {
-    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
-    $homeUrl = rtrim($canonicalBase, '/');
-    if ($pageKey === '' || $pageKey === 'homepage') {
-        return $homeUrl . '/';
-    }
-    $pages = getAllWebsiteManageablePages();
-    if (!empty($pages[$pageKey]['canonical_url'])) {
-        return cleanCanonicalSchemaUrl($pages[$pageKey]['canonical_url']);
-    }
-    if (!empty($pages[$pageKey]['canonical'])) {
-        return cleanCanonicalSchemaUrl($pages[$pageKey]['canonical']);
-    }
-    if (!empty($pages[$pageKey]['website_url'])) {
-        return cleanCanonicalSchemaUrl($pages[$pageKey]['website_url']);
-    }
-    if ($pageKey === 'about' || $pageKey === 'services' || $pageKey === 'contact') {
-        return $homeUrl . '/' . $pageKey;
-    }
-    if ($pageKey === 'blog-listing') {
-        return $homeUrl . '/blogs';
-    }
-    if (str_starts_with($pageKey, 'service-')) {
-        return $homeUrl . '/services/' . substr($pageKey, 8);
-    }
-    if (str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
-        return $homeUrl . '/blog/' . substr($pageKey, 5);
-    }
-    return $homeUrl . '/';
+    $central = getCentralizedOrganizationSchema();
+    return $central['url'] ?? 'https://myugcvideo.in/';
 }
 
 /**
- * Merge central Organization properties with page-specific overrides (url).
- * Common properties (including description) always come from the central Organization record.
+ * Always returns the exact central published Organization schema (no per-page overrides).
  */
 function mergeOrganizationWithCentral(array $pageOrg, string $pageKey = ''): array {
-    $central = getCentralizedOrganizationSchema();
-    $pageOrg = stripForbiddenSchemaPropertiesRecursive($pageOrg);
-
-    $merged = $central;
-    $pageUrl = '';
-    if (!empty($pageOrg['url']) && is_string($pageOrg['url'])) {
-        $pageUrl = cleanCanonicalSchemaUrl($pageOrg['url']);
-    }
-    if ($pageUrl === '') {
-        $pageUrl = resolveOrganizationPageUrl($pageKey);
-    }
-    if ($pageKey === 'homepage') {
-        $pageUrl = rtrim($pageUrl, '/') . '/';
-    }
-    $merged['url'] = $pageUrl;
-    $merged['@id'] = $central['@id'];
-    return $merged;
+    return getCentralizedOrganizationSchema();
 }
 
 /**
- * Save central Organization properties to schema_settings and sync all managed static HTML pages.
+ * Save central Organization schema as DRAFT ONLY (never exposed publicly).
+ */
+function saveCentralizedOrganizationDraft(array $orgData): array {
+    $sanitized = sanitizeCentralOrganizationSchema($orgData);
+    $json = json_encode($sanitized, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false) {
+        return ['success' => false, 'message' => 'Failed to encode Organization draft JSON.'];
+    }
+
+    $state = getCentralizedOrganizationState();
+    $meta = $state['meta'];
+    $now = date('c');
+    $meta['draft_updated_at'] = $now;
+    $hasUnpublished = json_encode($sanitized) !== json_encode($state['published']);
+    $meta['status'] = $hasUnpublished ? 'unpublished_changes' : 'published';
+
+    $ok1 = setSchemaSetting('central_organization_draft_json', $json);
+    $ok2 = setSchemaSetting('central_organization_meta', json_encode($meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+    return [
+        'success' => $ok1 && $ok2,
+        'draft' => $sanitized,
+        'published' => $state['published'],
+        'meta' => $meta,
+        'has_unpublished_changes' => $hasUnpublished,
+    ];
+}
+
+/**
+ * Publish central Organization schema: updates central published config,
+ * syncs all page_schemas Organization rows and static HTML files, and updates metadata.
+ */
+function publishCentralizedOrganizationSchema(array $orgData): array {
+    $sanitized = sanitizeCentralOrganizationSchema($orgData);
+    $json = json_encode($sanitized, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false) {
+        return ['success' => false, 'message' => 'Failed to encode Organization published JSON.'];
+    }
+
+    $now = date('c');
+    $meta = [
+        'status' => 'published',
+        'draft_updated_at' => $now,
+        'published_at' => $now,
+    ];
+
+    $okDraft = setSchemaSetting('central_organization_draft_json', $json);
+    $okPub = setSchemaSetting('central_organization_schema', $json);
+    $okMeta = setSchemaSetting('central_organization_meta', json_encode($meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
+    if (!$okDraft || !$okPub || !$okMeta) {
+        return ['success' => false, 'message' => 'Failed to persist central Organization settings.'];
+    }
+
+    // Sync all Organization rows in page_schemas to the exact central published JSON-LD
+    try {
+        $db = getDb();
+        $stmt = $db->prepare("UPDATE page_schemas SET schema_data = :sd, status = 'published', updated_at = NOW() WHERE schema_type = 'Organization'");
+        $stmt->execute([':sd' => $json]);
+    } catch (Throwable $e) {
+        error_log("Schema Manager: Error syncing page_schemas Organization rows: " . $e->getMessage());
+    }
+
+    $syncStatic = syncAllManagedStaticSchemas();
+
+    return [
+        'success' => true,
+        'draft' => $sanitized,
+        'published' => $sanitized,
+        'meta' => $meta,
+        'has_unpublished_changes' => false,
+        'synced_static' => $syncStatic,
+    ];
+}
+
+/**
+ * Backward-compatible wrapper to publish central Organization properties.
  */
 function saveCentralizedOrganizationSchema(array $orgData): bool {
-    $orgData = stripForbiddenSchemaPropertiesRecursive($orgData);
-    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
-    $homeUrl = rtrim($canonicalBase, '/');
-
-    $orgData['@context'] = 'https://schema.org';
-    $orgData['@type'] = 'Organization';
-    $orgData['@id'] = $homeUrl . '/#organization';
-    if (empty($orgData['url'])) {
-        $orgData['url'] = $homeUrl . '/';
-    }
-
-    $json = json_encode($orgData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if ($json === false) {
-        return false;
-    }
-    return setSchemaSetting('central_organization_schema', $json);
+    $res = publishCentralizedOrganizationSchema($orgData);
+    return !empty($res['success']);
 }
 
 /**
@@ -1355,28 +1757,59 @@ function deduplicateAreaServed($areaServed) {
  * Preserves all manually edited Organization/custom properties.
  */
 /**
- * Recursively strip forbidden 'publisher' and 'provider' properties from any schema array.
+ * Retained as a no-op for backward compatibility; artificial property stripping is disabled
+ * so user-authored JSON-LD properties (provider, publisher, etc.) are preserved verbatim.
  */
 function stripForbiddenSchemaPropertiesRecursive(array $data): array {
-    unset($data['publisher'], $data['provider']);
-    foreach ($data as $k => $v) {
-        if (is_array($v)) {
-            $data[$k] = stripForbiddenSchemaPropertiesRecursive($v);
+    return $data;
+}
+
+/**
+ * Backward-compatible no-op wrapper.
+ */
+function stripPublisherRecursive(array $data): array {
+    return $data;
+}
+
+/**
+ * Normalize central MY UGC VIDEO Organization references inside publisher/provider
+ * to lightweight canonical @id references, while preserving external/custom Organization objects.
+ */
+function normalizeCentralOrgReferencesInPayload(array $data): array {
+    $canonicalBase = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
+    $canonicalOrgId = $canonicalBase . '/#organization';
+
+    if (isset($data['@graph']) && is_array($data['@graph'])) {
+        foreach ($data['@graph'] as $idx => $node) {
+            if (is_array($node)) {
+                $data['@graph'][$idx] = normalizeCentralOrgReferencesInPayload($node);
+            }
+        }
+        return $data;
+    }
+
+    $type = $data['@type'] ?? '';
+    $types = is_array($type) ? $type : [$type];
+    if (in_array('Organization', $types, true)) {
+        return $data;
+    }
+
+    foreach (['publisher', 'provider'] as $refProp) {
+        if (isset($data[$refProp]) && is_array($data[$refProp])) {
+            $ref = $data[$refProp];
+            $refId = trim((string)($ref['@id'] ?? ''));
+            $refName = trim((string)($ref['name'] ?? ''));
+            $isCentralOrgRef = ($refId === $canonicalOrgId)
+                || (($ref['@type'] ?? '') === 'Organization' && ($refName === '' || stripos($refName, 'MY UGC VIDEO') !== false || stripos($refName, 'MyUGCVideo') !== false));
+            if ($isCentralOrgRef) {
+                $data[$refProp] = ['@id' => $canonicalOrgId];
+            }
         }
     }
     return $data;
 }
 
-/**
- * Backward-compatible wrapper that strips both 'publisher' and 'provider' recursively.
- */
-function stripPublisherRecursive(array $data): array {
-    return stripForbiddenSchemaPropertiesRecursive($data);
-}
-
 function normalizeSchemaEntity(array $item, string $pageKey = ''): array {
-    $item = stripForbiddenSchemaPropertiesRecursive($item);
-
     if (!empty($item['@id']) && is_string($item['@id'])) {
         $item['@id'] = cleanCanonicalSchemaUrl($item['@id']);
     }
@@ -1386,6 +1819,7 @@ function normalizeSchemaEntity(array $item, string $pageKey = ''): array {
 
     $type = $item['@type'] ?? '';
     $types = is_array($type) ? $type : [$type];
+    $item = normalizeCentralOrgReferencesInPayload($item);
 
     if (in_array('Organization', $types, true)) {
         if (isset($item['areaServed'])) {
@@ -1415,9 +1849,6 @@ function normalizeSchemaEntity(array $item, string $pageKey = ''): array {
     }
 
     if (in_array('Service', $types, true)) {
-        if (isset($item['areaServed'])) {
-            $item['areaServed'] = deduplicateAreaServed($item['areaServed']);
-        }
         return $item;
     }
 
@@ -1493,29 +1924,94 @@ function buildServicesListingItemListSchema(): ?array {
 }
 
 /**
- * Build WebPage schema for a published Blog Detail page.
+ * Build the single unified approved BlogPosting JSON-LD for a published Single Blog page (#article).
+ * Omits missing optional properties safely without inventing values.
  */
-function buildBlogDetailWebPageSchema(string $slug): ?array {
+function buildApprovedSingleBlogPostingSchema(string $slug, ?array $postOverride = null): ?array {
     try {
-        $db = getDb();
-        $st = $db->prepare("SELECT title, excerpt, meta_description FROM blog_posts WHERE slug = :s AND status = 'published' LIMIT 1");
-        $st->execute([':s' => $slug]);
-        $post = $st->fetch(PDO::FETCH_ASSOC);
-        if (!$post) return null;
+        $post = $postOverride;
+        if ($post === null) {
+            $db = getDb();
+            $st = $db->prepare(
+                "SELECT p.id, p.title, p.slug, p.excerpt, p.meta_description, p.author_name, p.published_at, p.featured_image, p.status, c.name AS category_name
+                 FROM blog_posts p
+                 LEFT JOIN categories c ON p.category_id = c.id
+                 WHERE p.slug = :s AND p.status = 'published'
+                 LIMIT 1"
+            );
+            $st->execute([':s' => $slug]);
+            $post = $st->fetch(PDO::FETCH_ASSOC);
+        }
+        if (!$post || ($post['status'] ?? 'published') !== 'published') {
+            return null;
+        }
         $base = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
         $url = $base . '/blog/' . $slug;
-        return [
-            '@context'    => 'https://schema.org',
-            '@type'       => 'WebPage',
-            '@id'         => $url . '#webpage',
-            'url'         => $url,
-            'name'        => $post['title'],
-            'description' => trim((string)($post['meta_description'] ?: $post['excerpt'])),
-            'inLanguage'  => 'en-IN',
+
+        $schema = [
+            '@context' => 'https://schema.org',
+            '@type' => 'BlogPosting',
+            '@id' => $url . '#article',
+            'mainEntityOfPage' => [
+                '@type' => 'WebPage',
+                '@id' => $url,
+            ],
+            'headline' => (string)($post['title'] ?? ''),
+            'description' => trim((string)(!empty($post['meta_description']) ? $post['meta_description'] : ($post['excerpt'] ?? ''))),
+            'url' => $url,
+            'inLanguage' => 'en-IN',
         ];
+
+        $authorName = trim((string)($post['author_name'] ?? ''));
+        if ($authorName !== '') {
+            $schema['author'] = [
+                '@type' => 'Person',
+                'name' => $authorName,
+            ];
+        }
+
+        if (!empty($post['published_at'])) {
+            $pubTs = strtotime((string)$post['published_at']);
+            if ($pubTs !== false) {
+                $schema['datePublished'] = date('c', $pubTs);
+            }
+        }
+
+        $featImg = trim((string)($post['featured_image'] ?? ''));
+        if ($featImg !== '') {
+            $schema['image'] = str_starts_with($featImg, 'http') ? $featImg : ($base . '/' . ltrim($featImg, '/'));
+        }
+
+        $catName = trim((string)($post['category_name'] ?? ''));
+        if ($catName !== '') {
+            $schema['articleSection'] = $catName;
+        }
+
+        if (!empty($post['id']) && function_exists('getPostTags')) {
+            $tagRows = getPostTags((int)$post['id']);
+            $tagNames = [];
+            foreach ($tagRows as $tr) {
+                $tn = trim((string)($tr['name'] ?? ''));
+                if ($tn !== '') {
+                    $tagNames[] = $tn;
+                }
+            }
+            if (!empty($tagNames)) {
+                $schema['keywords'] = implode(', ', $tagNames);
+            }
+        }
+
+        return $schema;
     } catch (Throwable $e) {
         return null;
     }
+}
+
+/**
+ * Backward-compatible alias used by Schema Manager preview; returns the unified BlogPosting (#article) schema.
+ */
+function buildBlogDetailWebPageSchema(string $slug): ?array {
+    return buildApprovedSingleBlogPostingSchema($slug);
 }
 
 /**
@@ -1786,6 +2282,21 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
             ];
         }
         return null;
+    }
+
+    // Single Blog WebPage (Auto-generated from published Blog CMS data)
+    if ($schemaType === 'WebPage' && str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
+        return buildBlogDetailWebPageSchema(substr($pageKey, 5));
+    }
+
+    // Single Blog BlogPosting (Auto-generated from published Blog CMS data)
+    if ($schemaType === 'BlogPosting' && str_starts_with($pageKey, 'blog-') && $pageKey !== 'blog-listing') {
+        return buildApprovedSingleBlogPostingSchema(substr($pageKey, 5));
+    }
+
+    // ItemList for Services Directory
+    if ($schemaType === 'ItemList' && $pageKey === 'services') {
+        return buildServicesListingItemListSchema();
     }
 
     // Service

@@ -5,6 +5,11 @@
 # Serve .md files as plain text/markdown with UTF-8 charset
 AddType "text/markdown; charset=UTF-8" .md
 
+# Serve llms.txt as plain text with UTF-8 charset
+<Files "llms.txt">
+  ForceType "text/plain; charset=UTF-8"
+</Files>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
@@ -314,6 +319,11 @@ ErrorDocument 404 /404.html
   <FilesMatch "\.md$">
     Header set Content-Type "text/markdown; charset=UTF-8"
   </FilesMatch>
+
+  # Static llms.txt: explicitly enforce UTF-8 Content-Type header
+  <Files "llms.txt">
+    Header set Content-Type "text/plain; charset=UTF-8"
+  </Files>
 
   # Baseline Security Headers (non-breaking, local-safe)
   Header always set X-Content-Type-Options "nosniff"
