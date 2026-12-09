@@ -1,27 +1,17 @@
----
-id: 3
-title: "How to Create Engaging UGC Videos for Your Brand"
-slug: "how-to-create-ugc-videos"
-status: "published"
-is_featured: 0
-category: "Creator Tips"
-tags: ["creator marketing","Creator Tips","UGC video"]
-author: "MY UGC VIDEO Editorial Team"
-author_role: "UGC Creative Studio"
-published_at: "2026-10-22T08:30:00+02:00"
-updated_at: "2026-11-13T10:59:55+01:00"
-canonical_url: "https://myugcvideo.in/blog/how-to-create-ugc-videos"
-featured_image: "https://myugcvideo.in/images/blogs/blog-4.jpg"
-featured_image_alt: "Creator setting up lighting rig and vertical smartphone stabilizer for video recording"
-reading_time: "9 Min Read"
-excerpt: "An actionable, behind-the-scenes studio blueprint covering script architecture, behavioral hook triggers, camera framing, and editing velocity."
-meta_title: "How to Create Engaging UGC Videos for Your Brand | MY UGC VIDEO"
-meta_description: "A comprehensive studio production blueprint: mastering the first 3 seconds, natural lighting techniques, audio clarity, script structure, and editing velocity."
----
-
 # How to Create Engaging UGC Videos for Your Brand
 
-> An actionable, behind-the-scenes studio blueprint covering script architecture, behavioral hook triggers, camera framing, and editing velocity.
+* Original page: https://myugcvideo.in/blog/how-to-create-ugc-videos
+* Page type: Blog
+* Canonical URL: https://myugcvideo.in/blog/how-to-create-ugc-videos
+* Published on: October 22, 2026
+* Author: MY UGC VIDEO Editorial Team
+* Featured Image: /images/blogs/blog-4.jpg (Creator setting up lighting rig and vertical smartphone stabilizer for video recording)
+
+## Summary
+
+A comprehensive studio production blueprint: mastering the first 3 seconds, natural lighting techniques, audio clarity, script structure, and editing velocity.
+
+## Content
 
 Producing high-performing User Generated Content is a deceptive craft. To the casual scroller, an exceptional UGC video appears effortless—as if a happy customer spontaneously grabbed their smartphone, hit record, and spoke straight from the heart.
 

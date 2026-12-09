@@ -2515,31 +2515,30 @@ function generateBlogsMd(): string {
 
     $lines = [];
 
-    // 0. Introductory Information Block
-    $lines[] = "# MY UGC VIDEO — Published Blogs";
+    // 1. Page Title & Metadata
+    $lines[] = "# The Creator Journal — UGC Insights, Trends & Strategy";
     $lines[] = "";
-    $lines[] = "Published blog articles from MY UGC VIDEO — a UGC video production company helping brands drive authentic content and performance marketing results.";
-    $lines[] = "";
-    $lines[] = "Website: {$baseUrl}/";
-    $lines[] = "Blogs: {$baseUrl}/blogs";
-    $lines[] = "Total published articles: {$totalPublishedCount}";
-    $lines[] = "";
-    $lines[] = "---";
+    $lines[] = "* Original page: {$baseUrl}/blogs";
+    $lines[] = "* Page type: Listing & directory";
     $lines[] = "";
 
-    // 1. Blogs Hero Section
-    $lines[] = "# {$sections['hero_title']}";
+    // 2. Summary
+    $lines[] = "## Summary";
     $lines[] = "";
-    $lines[] = "**{$sections['hero_eyebrow']}**";
+    $lines[] = "Explore in-depth articles on UGC video strategy, creator management, paid social performance, and e-commerce content marketing from MY UGC VIDEO.";
+    $lines[] = "";
+
+    // 3. Content & Hero
+    $lines[] = "## Content";
+    $lines[] = "";
+    $lines[] = $sections['hero_eyebrow'];
+    $lines[] = "";
+    $lines[] = "# {$sections['hero_title']}";
     $lines[] = "";
     $lines[] = $sections['hero_desc'];
     $lines[] = "";
-    $lines[] = "- **URL:** {$baseUrl}/blogs";
-    $lines[] = "";
-    $lines[] = "---";
-    $lines[] = "";
 
-    // 2. Featured Article (if a published post is marked is_featured = 1)
+    // 4. Featured Article (if a published post is marked is_featured = 1)
     if ($featuredPost !== null) {
         $featTitle   = trim((string)$featuredPost['title']);
         $featSlug    = trim((string)$featuredPost['slug']);
@@ -2554,60 +2553,45 @@ function generateBlogsMd(): string {
             $featExcerpt = trim((string)$featuredPost['meta_description']);
         }
         $featAuthor  = trim((string)($featuredPost['author_name'] ?? 'MY UGC VIDEO'));
-        $featAlt     = trim((string)($featuredPost['featured_image_alt'] ?? ''));
 
-        $lines[] = "## Featured Article";
+        $lines[] = "FEATURED ARTICLE";
         $lines[] = "";
-        $lines[] = "### [{$featTitle}]({$featUrl})";
-        $lines[] = "";
-        $lines[] = "- **Category:** {$featCat}";
-        if ($featDate !== '') {
-            $lines[] = "- **Published:** {$featDate}";
+        $featMetaParts = array_filter([$featCat, $featDate, $featRead], static fn($v) => $v !== '');
+        if (!empty($featMetaParts)) {
+            $lines[] = implode(' ', $featMetaParts);
+            $lines[] = "";
         }
-        if ($featRead !== '') {
-            $lines[] = "- **Reading Time:** {$featRead}";
-        }
-        $lines[] = "- **Author:** By {$featAuthor}";
-        if ($featAlt !== '') {
-            $lines[] = "- **Featured Image Alt:** {$featAlt}";
-        }
-        $lines[] = "- **URL:** {$featUrl}";
+        $lines[] = "## [{$featTitle}]({$featUrl})";
         if ($featExcerpt !== '') {
             $lines[] = "";
             $lines[] = $featExcerpt;
         }
         $lines[] = "";
-        $lines[] = "[Read Featured Article]({$featUrl})";
+        $lines[] = "By {$featAuthor}";
         $lines[] = "";
-        $lines[] = "---";
+        $lines[] = "[Read Featured Article →]({$featUrl})";
         $lines[] = "";
     }
 
-    // 3. Explore Perspectives / Topics
+    // 5. Explore Perspectives / Topics
+    $lines[] = $sections['topics_eyebrow'];
+    $lines[] = "";
     $lines[] = "## {$sections['topics_title']}";
     $lines[] = "";
-    $lines[] = "**{$sections['topics_eyebrow']}**";
-    $lines[] = "";
+    $topicNames = ["All Articles"];
     if (!empty($categories)) {
         foreach ($categories as $cat) {
             $catName = trim((string)($cat['name'] ?? ''));
             $catCount = (int)($cat['post_count'] ?? 0);
             if ($catName !== '' && $catCount > 0) {
-                $unit = $catCount === 1 ? 'article' : 'articles';
-                $lines[] = "- **{$catName}** ({$catCount} {$unit})";
+                $topicNames[] = $catName;
             }
         }
-    } else {
-        $lines[] = "- All Articles";
     }
-    $lines[] = "";
-    $lines[] = "---";
-    $lines[] = "";
-
-    // 4. Blog Articles Listing
-    $lines[] = "## Blog Articles";
+    $lines[] = implode(' ', $topicNames);
     $lines[] = "";
 
+    // 6. Dynamic Blog Listing Entries
     if (empty($gridPosts)) {
         $lines[] = "No additional published articles.";
         $lines[] = "";
@@ -2627,58 +2611,59 @@ function generateBlogsMd(): string {
             }
             $author   = trim((string)($post['author_name'] ?? 'MY UGC VIDEO'));
 
-            $tagNames = [];
+            $tagLinks = [];
             if (function_exists('getPostTags') && !empty($post['id'])) {
                 $cardTags = getPostTags((int)$post['id']);
                 foreach (array_slice($cardTags, 0, 3) as $ct) {
                     $tName = trim((string)($ct['name'] ?? ''));
                     if ($tName !== '') {
-                        $tagNames[] = '#' . $tName;
+                        $tagLinks[] = "[#{$tName}]({$baseUrl}/blogs?tag=" . urlencode($tName) . ")";
                     }
                 }
             }
 
-            $lines[] = "### [{$title}]({$url})";
+            $lines[] = $catName;
             $lines[] = "";
-            $lines[] = "- **Category:** {$catName}";
-            if ($pubDate !== '') {
-                $lines[] = "- **Published:** {$pubDate}";
+            $metaLineParts = array_filter([$pubDate, $readTime], static fn($v) => $v !== '');
+            if (!empty($metaLineParts)) {
+                $lines[] = implode(' • ', $metaLineParts);
+                $lines[] = "";
             }
-            if ($readTime !== '') {
-                $lines[] = "- **Reading Time:** {$readTime}";
-            }
-            $lines[] = "- **Author:** By {$author}";
-            if (!empty($tagNames)) {
-                $lines[] = "- **Tags:** " . implode(', ', $tagNames);
-            }
-            $lines[] = "- **URL:** {$url}";
+            $lines[] = "### [{$title}]({$url})";
             if ($excerpt !== '') {
                 $lines[] = "";
                 $lines[] = $excerpt;
             }
+            if (!empty($tagLinks)) {
+                $lines[] = "";
+                $lines[] = implode(' ', $tagLinks);
+            }
+            $lines[] = "";
+            $lines[] = "By {$author} [Read Article →]({$url})";
             $lines[] = "";
         }
 
-        // 5. Meaningful article count note when more than 6 grid articles exist
         $gridCount = count($gridPosts);
         if ($gridCount > 6) {
-            $lines[] = "*Total articles in listing: {$gridCount}.*";
+            $lines[] = "Load More Articles";
             $lines[] = "";
         }
     }
 
-    $lines[] = "---";
+    // 7. PUT STRATEGY INTO ACTION CTA Section
+    $lines[] = $sections['cta_eyebrow'];
     $lines[] = "";
-
-    // 6. PUT STRATEGY INTO ACTION CTA Section
     $lines[] = "## {$sections['cta_title']}";
-    $lines[] = "";
-    $lines[] = "**{$sections['cta_eyebrow']}**";
     $lines[] = "";
     $lines[] = $sections['cta_desc'];
     $lines[] = "";
-    $lines[] = "- [{$sections['cta_primary_text']}]({$sections['cta_primary_href']})";
-    $lines[] = "- [{$sections['cta_secondary_text']}]({$sections['cta_secondary_href']})";
+    $lines[] = "[{$sections['cta_primary_text']}]({$sections['cta_primary_href']}) [{$sections['cta_secondary_text']}]({$sections['cta_secondary_href']})";
+    $lines[] = "";
+
+    // 8. Canonical URL
+    $lines[] = "## Canonical URL";
+    $lines[] = "";
+    $lines[] = "{$baseUrl}/blogs";
     $lines[] = "";
 
     return implode("\n", $lines);

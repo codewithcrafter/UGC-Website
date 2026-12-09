@@ -1,27 +1,17 @@
----
-id: 2
-title: "How Product Photography Shapes Online Shopping Today"
-slug: "product-photography-shapes-online"
-status: "published"
-is_featured: 1
-category: "E-commerce"
-tags: ["Branding","creator marketing","UGC video"]
-author: "The MY UGC VIDEO Editorial Team"
-author_role: "UGC Creative Studio"
-published_at: "2026-10-28T12:00:00+01:00"
-updated_at: "2026-12-04T13:51:21+01:00"
-canonical_url: "https://myugcvideo.in/blog/brand-identity-through-content"
-featured_image: "https://myugcvideo.in/uploads/blogs/blog_20261113_064646_52d3326bf83e.png"
-featured_image_alt: "Brand moodboard with aesthetic typography swatches and neutral linen textures"
-reading_time: "7 Min Read"
-excerpt: "When someone shops online, they can't touch or try anything. Your visuals are all they have, so for them the image is the product. Here's how lifestyle photography closes the gap between what's on screen and what lands at their door."
-meta_title: "How to Build a Consistent Brand Identity Through Content | MY UGC VIDEO"
-meta_description: "Learn how premium brands maintain aesthetic coherence and brand DNA while embracing diverse creator voices across TikTok, Instagram, and paid media."
----
-
 # How Product Photography Shapes Online Shopping Today
 
-> When someone shops online, they can't touch or try anything. Your visuals are all they have, so for them the image is the product. Here's how lifestyle photography closes the gap between what's on screen and what lands at their door.
+* Original page: https://myugcvideo.in/blog/product-photography-shapes-online
+* Page type: Blog
+* Canonical URL: https://myugcvideo.in/blog/brand-identity-through-content
+* Published on: October 28, 2026
+* Author: The MY UGC VIDEO Editorial Team
+* Featured Image: /uploads/blogs/blog_20261113_064646_52d3326bf83e.png (Brand moodboard with aesthetic typography swatches and neutral linen textures)
+
+## Summary
+
+Learn how premium brands maintain aesthetic coherence and brand DNA while embracing diverse creator voices across TikTok, Instagram, and paid media.
+
+## Content
 
 For traditional creative directors, the rise of User Generated Content was initially terrifying. Trained in the discipline of strict corporate brand books—where Pantone colors, logo exclusion zones, and precise kerning were defended with religious zeal—the prospect of handing products to twenty strangers to film in their bedrooms seemed like reckless brand erosion.
 

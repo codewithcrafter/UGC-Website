@@ -1,27 +1,17 @@
----
-id: 8
-title: "What Is User Generated Content? A Complete Guide for Modern Brands"
-slug: "what-is-ugc"
-status: "published"
-is_featured: 0
-category: "UGC Trends"
-tags: ["creator marketing","UGC Trends","UGC video"]
-author: "MY UGC VIDEO Editorial Team"
-author_role: "UGC Creative Studio"
-published_at: "2026-10-15T09:00:00+02:00"
-updated_at: "2026-11-13T10:59:55+01:00"
-canonical_url: "https://myugcvideo.in/blog/what-is-ugc"
-featured_image: "https://myugcvideo.in/images/blogs/blog-1.jpg"
-featured_image_alt: "Creative UGC video creator filming product demonstration in natural light studio"
-reading_time: "8 Min Read"
-excerpt: "How authentic, creator-led storytelling replaced corporate commercials to become the single most influential driver of modern e-commerce growth."
-meta_title: "What Is User Generated Content? Complete Guide for Modern Brands | MY UGC VIDEO"
-meta_description: "Discover what User Generated Content (UGC) is, why it outperforms traditional advertising, and how modern brands leverage creator storytelling to scale trust."
----
-
 # What Is User Generated Content? A Complete Guide for Modern Brands
 
-> How authentic, creator-led storytelling replaced corporate commercials to become the single most influential driver of modern e-commerce growth.
+* Original page: https://myugcvideo.in/blog/what-is-ugc
+* Page type: Blog
+* Canonical URL: https://myugcvideo.in/blog/what-is-ugc
+* Published on: October 15, 2026
+* Author: MY UGC VIDEO Editorial Team
+* Featured Image: /images/blogs/blog-1.jpg (Creative UGC video creator filming product demonstration in natural light studio)
+
+## Summary
+
+Discover what User Generated Content (UGC) is, why it outperforms traditional advertising, and how modern brands leverage creator storytelling to scale trust.
+
+## Content
 
 For decades, corporate marketing operated on a straightforward playbook: hire a conventional agency, draft a polished thirty-second script, cast professional actors, rent an expensive soundstage, and broadcast a pristine vision of brand perfection. That model was built for linear television and billboard spaces. But over the last several years, consumer psychology and media consumption habits have experienced a seismic transformation.
 

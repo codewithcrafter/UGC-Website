@@ -1049,21 +1049,35 @@ function getBlogPostTags(int $postId): array {
 }
 
 /**
- * Generate clean Markdown content with structured YAML frontmatter from blog database record
+ * Generate clean Markdown content using the approved standard blog Markdown structure
  */
 function generateBlogPostMarkdown(array $post, array $tags = []): string {
     $cleanSlug = $post['slug'] ?: slugify($post['title']);
     $baseUrl = function_exists('getLlmCanonicalBaseUrl') ? getLlmCanonicalBaseUrl() : 'https://myugcvideo.in';
+    $blogUrl = $baseUrl . '/blog/' . urlencode($cleanSlug);
     $canonicalUrl = !empty($post['canonical_url']) && str_starts_with($post['canonical_url'], 'https://') && !str_contains($post['canonical_url'], 'example.com') && !str_contains($post['canonical_url'], 'demo.myugcvideo')
         ? rtrim($post['canonical_url'], '/')
-        : $baseUrl . '/blog/' . urlencode($cleanSlug);
+        : $blogUrl;
 
-    $imgUrl = '';
+    $publishedDate = !empty($post['published_at'])
+        ? date('F j, Y', strtotime($post['published_at']))
+        : date('F j, Y');
+
+    $authorName = !empty($post['author_name'])
+        ? trim($post['author_name'])
+        : 'The MY UGC VIDEO Editorial Team';
+
+    $featuredImageLine = '';
     if (!empty($post['featured_image'])) {
-        $imgUrl = str_starts_with($post['featured_image'], 'http')
-            ? $post['featured_image']
-            : $baseUrl . '/' . ltrim($post['featured_image'], '/');
+        $rawImg = trim($post['featured_image']);
+        $imgPath = str_starts_with($rawImg, 'http') ? $rawImg : '/' . ltrim($rawImg, '/');
+        $imgAlt = !empty($post['featured_image_alt']) ? trim($post['featured_image_alt']) : '';
+        $featuredImageLine = '* Featured Image: ' . $imgPath . ($imgAlt !== '' ? ' (' . $imgAlt . ')' : '');
     }
+
+    $summaryText = !empty($post['meta_description'])
+        ? trim($post['meta_description'])
+        : trim($post['excerpt'] ?? '');
 
     $bodyMarkdown = htmlToMarkdown($post['content'] ?? '');
 
@@ -1071,64 +1085,52 @@ function generateBlogPostMarkdown(array $post, array $tags = []): string {
     if (!empty($post['faqs_json'])) {
         $decoded = json_decode($post['faqs_json'], true);
         if (is_array($decoded)) {
-            $faqs = $decoded;
-        }
-    }
-
-    // Frontmatter construction
-    $frontmatter = "---\n";
-    $frontmatter .= "id: " . (int)$post['id'] . "\n";
-    $frontmatter .= "title: " . json_encode($post['title'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
-    $frontmatter .= "slug: " . json_encode($cleanSlug, JSON_UNESCAPED_SLASHES) . "\n";
-    $frontmatter .= "status: " . json_encode($post['status']) . "\n";
-    $frontmatter .= "is_featured: " . ((int)($post['is_featured'] ?? 0) ? 1 : 0) . "\n";
-    $frontmatter .= "category: " . json_encode($post['category_name'] ?? 'UGC Strategy', JSON_UNESCAPED_UNICODE) . "\n";
-    if (!empty($tags)) {
-        $frontmatter .= "tags: " . json_encode(array_values($tags), JSON_UNESCAPED_UNICODE) . "\n";
-    }
-    $frontmatter .= "author: " . json_encode($post['author_name'] ?? 'MY UGC VIDEO Editorial Team', JSON_UNESCAPED_UNICODE) . "\n";
-    if (!empty($post['author_role'])) {
-        $frontmatter .= "author_role: " . json_encode($post['author_role'], JSON_UNESCAPED_UNICODE) . "\n";
-    }
-    $frontmatter .= "published_at: " . json_encode(!empty($post['published_at']) ? date('c', strtotime($post['published_at'])) : date('c')) . "\n";
-    $frontmatter .= "updated_at: " . json_encode(!empty($post['updated_at']) ? date('c', strtotime($post['updated_at'])) : date('c')) . "\n";
-    $frontmatter .= "canonical_url: " . json_encode($canonicalUrl, JSON_UNESCAPED_SLASHES) . "\n";
-    if (!empty($imgUrl)) {
-        $frontmatter .= "featured_image: " . json_encode($imgUrl, JSON_UNESCAPED_SLASHES) . "\n";
-        if (!empty($post['featured_image_alt'])) {
-            $frontmatter .= "featured_image_alt: " . json_encode($post['featured_image_alt'], JSON_UNESCAPED_UNICODE) . "\n";
-        }
-    }
-    $frontmatter .= "reading_time: " . json_encode($post['reading_time'] ?? '5 Min Read') . "\n";
-    $frontmatter .= "excerpt: " . json_encode($post['excerpt'] ?? '', JSON_UNESCAPED_UNICODE) . "\n";
-    if (!empty($post['meta_title'])) {
-        $frontmatter .= "meta_title: " . json_encode($post['meta_title'], JSON_UNESCAPED_UNICODE) . "\n";
-    }
-    if (!empty($post['meta_description'])) {
-        $frontmatter .= "meta_description: " . json_encode($post['meta_description'], JSON_UNESCAPED_UNICODE) . "\n";
-    }
-    $frontmatter .= "---\n\n";
-
-    $content = $frontmatter;
-    $content .= "# " . trim($post['title']) . "\n\n";
-    if (!empty($post['excerpt'])) {
-        $content .= "> " . trim($post['excerpt']) . "\n\n";
-    }
-    $content .= $bodyMarkdown . "\n";
-
-    if (!empty($faqs)) {
-        $content .= "\n\n## Frequently Asked Questions\n\n";
-        foreach ($faqs as $f) {
-            $q = trim($f['question'] ?? '');
-            $a = trim($f['answer'] ?? '');
-            if ($q !== '' && $a !== '') {
-                $content .= "### " . $q . "\n";
-                $content .= $a . "\n\n";
+            foreach ($decoded as $f) {
+                $q = trim($f['question'] ?? '');
+                $a = trim($f['answer'] ?? '');
+                if ($q !== '' && $a !== '') {
+                    $faqs[] = ['question' => $q, 'answer' => $a];
+                }
             }
         }
     }
 
-    return $content;
+    $lines = [];
+    $lines[] = '# ' . trim($post['title']);
+    $lines[] = '';
+    $lines[] = '* Original page: ' . $blogUrl;
+    $lines[] = '* Page type: Blog';
+    $lines[] = '* Canonical URL: ' . $canonicalUrl;
+    $lines[] = '* Published on: ' . $publishedDate;
+    $lines[] = '* Author: ' . $authorName;
+    if ($featuredImageLine !== '') {
+        $lines[] = $featuredImageLine;
+    }
+    $lines[] = '';
+
+    if ($summaryText !== '') {
+        $lines[] = '## Summary';
+        $lines[] = '';
+        $lines[] = $summaryText;
+        $lines[] = '';
+    }
+
+    $lines[] = '## Content';
+    $lines[] = '';
+    $lines[] = trim($bodyMarkdown);
+
+    if (!empty($faqs)) {
+        $lines[] = '';
+        $lines[] = '## Frequently Asked Questions';
+        $lines[] = '';
+        foreach ($faqs as $f) {
+            $lines[] = '### ' . $f['question'];
+            $lines[] = $f['answer'];
+            $lines[] = '';
+        }
+    }
+
+    return rtrim(implode("\n", $lines)) . "\n";
 }
 
 /**
@@ -1200,11 +1202,14 @@ function validateBlogPostMarkdown(string $md): array {
     if (!mb_check_encoding($md, 'UTF-8')) {
         return ['valid' => false, 'error' => 'Markdown content is not valid UTF-8.'];
     }
-    if (!str_starts_with($md, "---\n") || !str_contains($md, "\n---\n")) {
-        return ['valid' => false, 'error' => 'Markdown YAML frontmatter missing or malformed.'];
-    }
     if (!preg_match('/^#\s+.+/m', $md)) {
         return ['valid' => false, 'error' => 'Markdown document title heading (# Title) is missing.'];
+    }
+    if (!str_contains($md, '* Original page:') || !str_contains($md, '* Page type: Blog') || !str_contains($md, '* Canonical URL:')) {
+        return ['valid' => false, 'error' => 'Markdown metadata block is missing required fields.'];
+    }
+    if (!preg_match('/^##\s+Content\b/m', $md)) {
+        return ['valid' => false, 'error' => 'Markdown ## Content section is missing.'];
     }
     return ['valid' => true, 'error' => null];
 }

@@ -1,20 +1,20 @@
 {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    "headline": "The Role of Product Photography in Modern E-commerce",
-    "description": "Discover how context-rich, lifestyle product photography bridges the digital touch gap, elevates perceived product value, and decreases e-commerce returns.",
+    "@id": "https://myugcvideo.in/blog/product-photography-guide#article",
     "mainEntityOfPage": {
         "@type": "WebPage",
         "@id": "https://myugcvideo.in/blog/product-photography-guide"
     },
+    "headline": "The Role of Product Photography in Modern E-commerce",
+    "description": "Discover how context-rich, lifestyle product photography bridges the digital touch gap, elevates perceived product value, and decreases e-commerce returns.",
     "url": "https://myugcvideo.in/blog/product-photography-guide",
+    "inLanguage": "en-IN",
     "author": {
         "@type": "Person",
-        "name": "MY UGC VIDEO Editorial Team",
-        "jobTitle": "UGC Creative Studio"
+        "name": "MY UGC VIDEO Editorial Team"
     },
     "datePublished": "2026-10-25T11:45:00+01:00",
-    "dateModified": "2026-11-13T10:59:55+01:00",
     "image": "https://myugcvideo.in/images/blogs/blog-7.jpg",
     "articleSection": "E-commerce",
     "keywords": "creator marketing, E-commerce, UGC video"

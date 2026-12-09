@@ -1,20 +1,20 @@
 {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
-    "headline": "How to Create Engaging UGC Videos for Your Brand",
-    "description": "A comprehensive studio production blueprint: mastering the first 3 seconds, natural lighting techniques, audio clarity, script structure, and editing velocity.",
+    "@id": "https://myugcvideo.in/blog/how-to-create-ugc-videos#article",
     "mainEntityOfPage": {
         "@type": "WebPage",
         "@id": "https://myugcvideo.in/blog/how-to-create-ugc-videos"
     },
+    "headline": "How to Create Engaging UGC Videos for Your Brand",
+    "description": "A comprehensive studio production blueprint: mastering the first 3 seconds, natural lighting techniques, audio clarity, script structure, and editing velocity.",
     "url": "https://myugcvideo.in/blog/how-to-create-ugc-videos",
+    "inLanguage": "en-IN",
     "author": {
         "@type": "Person",
-        "name": "MY UGC VIDEO Editorial Team",
-        "jobTitle": "UGC Creative Studio"
+        "name": "MY UGC VIDEO Editorial Team"
     },
     "datePublished": "2026-10-22T08:30:00+02:00",
-    "dateModified": "2026-11-13T10:59:55+01:00",
     "image": "https://myugcvideo.in/images/blogs/blog-4.jpg",
     "articleSection": "Creator Tips",
     "keywords": "creator marketing, Creator Tips, UGC video"

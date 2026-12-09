@@ -1,27 +1,17 @@
----
-id: 6
-title: "UGC Content Strategy for Instagram and TikTok"
-slug: "ugc-instagram-strategy"
-status: "published"
-is_featured: 0
-category: "Social Strategy"
-tags: ["creator marketing","Social Strategy","UGC video"]
-author: "MY UGC VIDEO Editorial Team"
-author_role: "UGC Creative Studio"
-published_at: "2026-10-27T08:00:00+01:00"
-updated_at: "2026-11-13T11:52:04+01:00"
-canonical_url: "https://myugcvideo.in/blog/ugc-instagram-tiktok-strategy"
-featured_image: "https://myugcvideo.in/images/blogs/blog-9.jpg"
-featured_image_alt: "Vertical mobile phone screen displaying mobile social media interface"
-reading_time: "8 Min Read"
-excerpt: "Cross-posting the identical vertical video across every social network is a recipe for algorithmic mediocrity. Here is how to engineer content tailored to the unique cultures of  Reels, and Shorts."
-meta_title: "Platform-Native UGC Strategies for TikTok, Reels &amp; Shorts | MY UGC VIDEO"
-meta_description: "Master platform-specific vertical video strategy: algorithmic retention mechanics on TikTok, aesthetic dynamics on Instagram Reels, and search intent on YouTube Shorts."
----
-
 # UGC Content Strategy for Instagram and TikTok
 
-> Cross-posting the identical vertical video across every social network is a recipe for algorithmic mediocrity. Here is how to engineer content tailored to the unique cultures of  Reels, and Shorts.
+* Original page: https://myugcvideo.in/blog/ugc-instagram-strategy
+* Page type: Blog
+* Canonical URL: https://myugcvideo.in/blog/ugc-instagram-tiktok-strategy
+* Published on: October 27, 2026
+* Author: MY UGC VIDEO Editorial Team
+* Featured Image: /images/blogs/blog-9.jpg (Vertical mobile phone screen displaying mobile social media interface)
+
+## Summary
+
+Master platform-specific vertical video strategy: algorithmic retention mechanics on TikTok, aesthetic dynamics on Instagram Reels, and search intent on YouTube Shorts.
+
+## Content
 
 When short-form vertical video conquered the digital landscape, many marketing departments breathed a premature sigh of relief: *“Wonderful! We only have to produce 9:16 videos and we can upload the exact same file to  Instagram Reels, and YouTube Shorts simultaneously.”*
 

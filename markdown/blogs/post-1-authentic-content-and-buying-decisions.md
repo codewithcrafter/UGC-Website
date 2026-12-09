@@ -1,27 +1,17 @@
----
-id: 1
-title: "The Psychology of Authenticity: How UGC Directly Influences Consumer Purchasing"
-slug: "authentic-content-and-buying-decisions"
-status: "published"
-is_featured: 0
-category: "UGC Trends"
-tags: ["creator marketing","UGC Trends","UGC video"]
-author: "MY UGC VIDEO Editorial Team"
-author_role: "UGC Creative Studio"
-published_at: "2026-10-26T10:00:00+01:00"
-updated_at: "2026-11-13T11:52:36+01:00"
-canonical_url: "https://myugcvideo.in/blog/authentic-content-and-buying-decisions"
-featured_image: "https://myugcvideo.in/images/blogs/blog-8.jpg"
-featured_image_alt: "Person thoughtfully examining lifestyle product in calm home living space"
-reading_time: "8 Min Read"
-excerpt: "Why does a casual video recorded on an iPhone in an ordinary apartment bathroom consistently outperform a multimillion-dollar studio commercial? The answer lies deep within human evolutionary psychology."
-meta_title: "The Psychology of Authenticity: How UGC Influences Buying Decisions | MY UGC VIDEO"
-meta_description: "Explore behavioral economics and consumer psychology: System 1 heuristics, mirror neurons, the Pratfall effect, and why human authenticity drives e-commerce sales."
----
-
 # The Psychology of Authenticity: How UGC Directly Influences Consumer Purchasing
 
-> Why does a casual video recorded on an iPhone in an ordinary apartment bathroom consistently outperform a multimillion-dollar studio commercial? The answer lies deep within human evolutionary psychology.
+* Original page: https://myugcvideo.in/blog/authentic-content-and-buying-decisions
+* Page type: Blog
+* Canonical URL: https://myugcvideo.in/blog/authentic-content-and-buying-decisions
+* Published on: October 26, 2026
+* Author: MY UGC VIDEO Editorial Team
+* Featured Image: /images/blogs/blog-8.jpg (Person thoughtfully examining lifestyle product in calm home living space)
+
+## Summary
+
+Explore behavioral economics and consumer psychology: System 1 heuristics, mirror neurons, the Pratfall effect, and why human authenticity drives e-commerce sales.
+
+## Content
 
 When a modern consumer scrolls through their social feed, they are bombarded by thousands of commercial stimuli every single day. The human brain, operating with limited glucose and attentional bandwidth, cannot possibly evaluate every marketing pitch through rational analytical calculation.
 
