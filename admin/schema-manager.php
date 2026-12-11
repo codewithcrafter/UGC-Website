@@ -174,7 +174,7 @@ function getApprovedPagesRegistry(): array {
             'url' => '/services',
             'canonical' => $canonicalBase . '/services',
             'group' => 'services',
-            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage'],
+            'schemas' => ['Organization', 'WebPage', 'BreadcrumbList', 'FAQPage'],
             'description' => 'Central services directory index page showcasing the entire agency service catalog.'
         ]
     ];
@@ -424,6 +424,11 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
     $stmt->execute([':pk' => $pageKey]);
     $existing = [];
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        // Retain legacy Services ItemList rows in the database, but do not surface
+        // the retired schema in Schema Manager.
+        if ($pageKey === 'services' && $row['schema_type'] === 'ItemList') {
+            continue;
+        }
         $existing[$row['schema_type']] = $row;
     }
 
@@ -538,29 +543,6 @@ function getPageSchemaCards(string $pageKey, array $requiredTypes): array {
                 'updated_at' => $r['updated_at']
             ];
         } else {
-            // Dynamic runtime schema check for Services ItemList, Single Blog WebPage, or Single Blog Optional FAQPage
-            if ($pageKey === 'services' && $type === 'ItemList' && function_exists('buildServicesListingItemListSchema')) {
-                $dyn = buildServicesListingItemListSchema();
-                if ($dyn) {
-                    $dynJson = json_encode($dyn, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                    $cards[$type] = [
-                        'type' => $type,
-                        'requirement' => 'required',
-                        'status' => 'present',
-                        'is_dynamic' => true,
-                        'publish_status' => 'published',
-                        'id' => null,
-                        'schema_name' => 'Services ItemList (Dynamic)',
-                        'schema_data' => $dynJson,
-                        'json_valid' => true,
-                        'json_error' => '',
-                        'preview_snippet' => '@type: ItemList | items: ' . count($dyn['itemListElement'] ?? []) . ' services',
-                        'updated_at' => null
-                    ];
-                    continue;
-                }
-            }
-
             if ($isSingleBlog && $type === 'Organization' && $blogPostRow && ($blogPostRow['status'] ?? '') === 'published' && function_exists('getCentralizedOrganizationSchema')) {
                 $dynOrg = getCentralizedOrganizationSchema();
                 $dynJson = json_encode($dynOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -734,6 +716,9 @@ function getPageAdditionalSchemas(string $pageKey, array $requiredTypes): array 
 
     $customCards = [];
     foreach ($all as $r) {
+        if ($pageKey === 'services' && $r['schema_type'] === 'ItemList') {
+            continue;
+        }
         if (!in_array($r['schema_type'], $requiredTypes, true)) {
             $jsonValid = true;
             $jsonError = '';
@@ -794,6 +779,9 @@ function calculateSectionOverviewMetrics(array $sectionPages, array $dbByPage): 
         $pageRows = $dbByPage[$pk] ?? [];
         $presentByType = [];
         foreach ($pageRows as $r) {
+            if ($pk === 'services' && $r['schema_type'] === 'ItemList') {
+                continue;
+            }
             $presentByType[$r['schema_type']] = $r;
         }
 
@@ -814,7 +802,7 @@ function calculateSectionOverviewMetrics(array $sectionPages, array $dbByPage): 
                     $pValid++;
                     $validSchemas++;
                 }
-            } elseif (($pk === 'services' && $rType === 'ItemList') || ($isSingleBlog && in_array($rType, ['Organization', 'BreadcrumbList', 'BlogPosting'], true))) {
+            } elseif ($isSingleBlog && in_array($rType, ['Organization', 'BreadcrumbList', 'BlogPosting'], true)) {
                 // Dynamically generated runtime schema
                 $pPresent++;
                 $presentSchemas++;
@@ -3319,7 +3307,6 @@ require_once CMS_ROOT . '/admin/includes/header.php';
       $optCardsCount = count(array_filter($activeCards, fn($c) => ($c['requirement'] ?? 'required') === 'optional'));
       $cardLabelMap = [
         'ProfessionalService' => 'Services',
-        'ItemList' => 'Services',
         'BreadcrumbList' => 'Breadcrumb',
         'CollectionPage' => 'Blog Collection',
         'FAQPage' => 'FAQ',

@@ -1038,6 +1038,12 @@ function renderDynamicPageSchemas(string $pageKey): string {
         }
 
         foreach ($itemsToRender as $item) {
+            // Services ItemList schemas are retired. Preserve any legacy database row,
+            // but never emit it on the public services page.
+            if ($pageKey === 'services' && ($item['@type'] ?? '') === 'ItemList') {
+                continue;
+            }
+
             // On Single Blog pages, skip legacy BlogPosting / standalone WebPage rows so only the single approved BlogPosting+mainEntityOfPage JSON-LD is emitted
             if ($isSingleBlog && in_array($item['@type'] ?? '', ['BlogPosting', 'WebPage'], true)) {
                 continue;
@@ -1134,25 +1140,6 @@ function renderDynamicPageSchemas(string $pageKey): string {
             $hasOrganizationEmitted = true;
             $cleanJson = str_replace('</script>', '<\/script>', json_encode($centralOrg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
             $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
-        }
-    }
-
-    // Append Services Listing ItemList only if no ItemList was already emitted for /services
-    if ($pageKey === 'services') {
-        $hasItemListEmitted = false;
-        foreach (array_keys($seenIds) as $sk) {
-            if (str_starts_with($sk, 'ItemList::')) {
-                $hasItemListEmitted = true;
-                break;
-            }
-        }
-        if (!$hasItemListEmitted) {
-            $svcList = buildServicesListingItemListSchema();
-            if ($svcList) {
-                $seenIds['ItemList::' . ($svcList['@id'] ?? '')] = true;
-                $cleanJson = str_replace('</script>', '<\/script>', json_encode($svcList, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-                $output .= "  <script type=\"application/ld+json\">\n  " . $cleanJson . "\n  </script>\n";
-            }
         }
     }
 
@@ -1376,7 +1363,7 @@ function getPageRecommendedSchemaTypes(string $pageKey): array {
         return ['Organization', 'WebPage', 'BreadcrumbList'];
     }
     if ($pageKey === 'services') {
-        return ['Organization', 'WebPage', 'BreadcrumbList', 'ItemList', 'FAQPage'];
+        return ['Organization', 'WebPage', 'BreadcrumbList', 'FAQPage'];
     }
     if (str_starts_with($pageKey, 'service-')) {
         return ['Service', 'Organization', 'BreadcrumbList', 'FAQPage', 'WebPage'];
@@ -1897,33 +1884,6 @@ function buildBlogListingItemListSchema(): ?array {
 }
 
 /**
- * Build ItemList schema for Services Listing (/services) from the 9 service pages.
- */
-function buildServicesListingItemListSchema(): ?array {
-    $services = getPublicServicePages();
-    if (empty($services)) return null;
-    $base = function_exists('getLlmCanonicalBaseUrl') ? rtrim(getLlmCanonicalBaseUrl(), '/') : 'https://myugcvideo.in';
-    $items = [];
-    foreach (array_values($services) as $i => $sp) {
-        $items[] = [
-            '@type'    => 'ListItem',
-            'position' => $i + 1,
-            'name'     => $sp['title'],
-            'url'      => cleanCanonicalSchemaUrl($sp['url']),
-        ];
-    }
-    return [
-        '@context'        => 'https://schema.org',
-        '@type'           => 'ItemList',
-        '@id'             => $base . '/services#itemlist',
-        'name'            => 'MY UGC VIDEO Services',
-        'url'             => $base . '/services',
-        'numberOfItems'   => count($items),
-        'itemListElement' => $items,
-    ];
-}
-
-/**
  * Build the single unified approved BlogPosting JSON-LD for a published Single Blog page (#article).
  * Omits missing optional properties safely without inventing values.
  */
@@ -2294,11 +2254,6 @@ function buildAutomaticPageSchema(string $pageKey, string $schemaType): ?array {
         return buildApprovedSingleBlogPostingSchema(substr($pageKey, 5));
     }
 
-    // ItemList for Services Directory
-    if ($schemaType === 'ItemList' && $pageKey === 'services') {
-        return buildServicesListingItemListSchema();
-    }
-
     // Service
     if ($schemaType === 'Service') {
         if (str_starts_with($pageKey, 'service-')) {
@@ -2531,6 +2486,9 @@ function runWebsiteWideSchemaAudit(): array {
         $seenTypes = [];
 
         foreach ($configured as $s) {
+            if ($pKey === 'services' && $s['schema_type'] === 'ItemList') {
+                continue;
+            }
             $totalExisting++;
             $t = $s['schema_type'];
             if (isset($seenTypes[$t])) {
@@ -2689,7 +2647,7 @@ function autoCreateAndPublishAllMissingSchemas(): array {
 
         // Remove obsolete / unapproved schema types for this page
         $recEscaped = implode("','", array_map('addslashes', $recommended));
-        $delStmt = $db->prepare("DELETE FROM page_schemas WHERE page_key = :pk AND schema_type NOT IN ('$recEscaped')");
+        $delStmt = $db->prepare("DELETE FROM page_schemas WHERE page_key = :pk AND schema_type NOT IN ('$recEscaped') AND NOT (page_key = 'services' AND schema_type = 'ItemList')");
         $delStmt->execute([':pk' => $pKey]);
 
         foreach ($recommended as $recType) {
