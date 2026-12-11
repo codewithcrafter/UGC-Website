@@ -3383,3 +3383,87 @@ document.addEventListener('DOMContentLoaded', initAllModules);
 } else {
 initAllModules();
 }
+
+/* =========================================================================
+   SERVICES PAGE — TABLE OF CONTENTS (TOC) BEHAVIOR
+   ========================================================================= */
+(function initServicesToc() {
+  const tocNav = document.getElementById('services-toc');
+  if (!tocNav) return;
+
+  const toggleBtn = document.getElementById('servicesTocToggle');
+  const toggleText = toggleBtn ? toggleBtn.querySelector('.services-toc-toggle-text') : null;
+  const tocGrid = document.getElementById('servicesTocGrid');
+  const cards = Array.from(tocNav.querySelectorAll('.services-toc-card'));
+  const headerWrapper = document.getElementById('siteHeaderWrapper');
+
+  function updateHeaderOffset() {
+    const headerH = headerWrapper ? headerWrapper.getBoundingClientRect().height : 84;
+    document.documentElement.style.setProperty('--services-header-offset', Math.round(headerH) + 'px');
+  }
+
+  updateHeaderOffset();
+  window.addEventListener('resize', updateHeaderOffset, { passive: true });
+
+  function setActiveCard(targetId) {
+    cards.forEach((card) => {
+      const isMatch = card.getAttribute('data-toc-target') === targetId;
+      card.classList.toggle('is-active', isMatch);
+      if (isMatch) {
+        card.setAttribute('aria-current', 'location');
+      } else {
+        card.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  if (toggleBtn && tocGrid) {
+    toggleBtn.addEventListener('click', () => {
+      const isExpanded = toggleBtn.getAttribute('aria-expanded') === 'true';
+      const nextExpanded = !isExpanded;
+      toggleBtn.setAttribute('aria-expanded', String(nextExpanded));
+      tocGrid.classList.toggle('is-collapsed', !nextExpanded);
+      if (toggleText) {
+        toggleText.textContent = nextExpanded ? 'Hide Outline' : 'Show Outline';
+      }
+    });
+  }
+
+  cards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      const targetId = card.getAttribute('data-toc-target');
+      const targetEl = targetId ? document.getElementById(targetId) : null;
+      if (!targetEl) return;
+
+      e.preventDefault();
+      updateHeaderOffset();
+      const headerH = headerWrapper ? headerWrapper.getBoundingClientRect().height : 84;
+      const top = targetEl.getBoundingClientRect().top + window.scrollY - (headerH + 16);
+
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      setActiveCard(targetId);
+      if (history.replaceState) {
+        history.replaceState(null, '', '#' + targetId);
+      }
+    });
+  });
+
+  const sections = cards
+    .map((c) => document.getElementById(c.getAttribute('data-toc-target')))
+    .filter(Boolean);
+
+  if ('IntersectionObserver' in window && sections.length > 0) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          setActiveCard(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-120px 0px -55% 0px', threshold: 0.05 }
+    );
+    sections.forEach((sec) => observer.observe(sec));
+  }
+})();

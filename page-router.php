@@ -17,6 +17,7 @@
 define('CMS_ROOT', __DIR__);
 require_once CMS_ROOT . '/config/config.php';
 require_once CMS_ROOT . '/includes/schema-renderer.php';
+require_once CMS_ROOT . '/includes/service-toc.php';
 if (file_exists(CMS_ROOT . '/includes/website-markdown-sync.php')) {
     require_once CMS_ROOT . '/includes/website-markdown-sync.php';
 }
@@ -111,6 +112,11 @@ $finalHtml = injectDynamicSchemasIntoHtml($html, $dynamicSchemas);
 
 // 6. Inject dynamic asset versions for automatic cache-busting (filemtime-based)
 $finalHtml = injectDynamicAssetVersions($finalHtml);
+
+// 6.2 Inject reusable Table of Contents on /services and /services/{slug}
+if ($pageKey && function_exists('injectServicePageToc')) {
+    $finalHtml = injectServicePageToc($finalHtml, $pageKey);
+}
 
 // 6.5 Keep existing page Markdown synchronized if HTML source was modified directly
 if ($pageKey && $pageKey !== 'homepage' && class_exists('WebsiteMarkdownSync')) {
